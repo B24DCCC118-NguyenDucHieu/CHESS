@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cho phép HTTP thường (không HTTPS) khi chạy server ở máy local / LAN lúc phát triển.
+     Khi deploy server có HTTPS thì có thể bỏ file này. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
