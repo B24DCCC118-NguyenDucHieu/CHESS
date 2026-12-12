@@ -1,4 +1,4 @@
-# Chessena – App cờ vua Android (Kotlin + Jetpack Compose)
+# Chessena – App cờ vua Android (Java + XML)
 
 App cờ vua phong cách chess.com, **dùng lại logic cờ và backend của dự án web kì trước**
 (`NamKhanh1811/Chess-Website`).
@@ -11,7 +11,7 @@ App cờ vua phong cách chess.com, **dùng lại logic cờ và backend của d
 | Đấu với máy | 5 mức độ (độ sâu 1–5), chọn màu quân, đồng hồ, gợi ý nước, lật bàn, đầu hàng, phong cấp | AI negamax + PST trong `chess.tsx` |
 | Hai người chơi | Chơi chung một máy, có đồng hồ | `chess.tsx` (chế độ pvp) |
 | Chơi trực tuyến | Ghép trận, đi quân qua Socket.IO, lưu kết quả + cập nhật Elo | `server.js`, `ChessOnlineCanvas.tsx` |
-| Đăng nhập / Đăng ký | JWT lưu bằng DataStore, kiểm tra dữ liệu nhập | `Login.tsx`, `Register.tsx`, `api/auth.ts` |
+| Đăng nhập / Đăng ký | JWT lưu bằng SharedPreferences, kiểm tra dữ liệu nhập | `Login.tsx`, `Register.tsx`, `api/auth.ts` |
 | Hồ sơ | Thông tin, Elo, thắng/hoà/thua, lịch sử đấu, đăng xuất | `MatchHistoryPage.tsx` |
 | Xếp hạng | Bảng xếp hạng Elo, làm nổi bật người dùng | `EloRankingPage.tsx` |
 | Câu đố | 8 câu đố chiến thuật, đối thủ tự đáp trả | (mới – `PuzzlePage` cũ là trang tĩnh) |
@@ -23,31 +23,36 @@ App cờ vua phong cách chess.com, **dùng lại logic cờ và backend của d
 ```
 app/src/main/java/com/nnk/chessena/
 ├── engine/              ← LOGIC CỜ (port từ chess.tsx + ChessEngine.js)
-│   ├── ChessEngine.kt   getMoves, canCastle, movePiece, promote, toChessNotation
-│   └── ChessAI.kt       evaluateBoard (giá trị quân + PST + độ cơ động), negamax alpha-beta
+│   ├── ChessEngine.java getMoves, canCastle, movePiece, promote, toChessNotation
+│   ├── ChessAI.java     evaluateBoard (giá trị quân + PST + độ cơ động), negamax alpha-beta
+│   └── Square, Move, MoveResult, GameOver, Difficulty...
 ├── data/
 │   ├── remote/          Retrofit: ApiService (Spring Boot :8080), DTO
 │   ├── socket/          OnlineGameClient (Socket.IO :3001) – giữ nguyên tên event của server.js
-│   ├── local/           SessionStore (token, thay localStorage), SettingsStore
-│   └── ChessRepository.kt
+│   ├── local/           SessionStore (token, thay localStorage), SettingsStore (SharedPreferences)
+│   └── ChessRepository.java
+├── ChessenaApp.java     Application: giữ SessionStore, SettingsStore, ChessRepository
+├── MainActivity.java    BottomNavigationView + 5 Fragment (Trang chủ, Câu đố, Học, Xếp hạng, Hồ sơ)
 └── ui/
-    ├── components/      ChessBoard (Compose Canvas), PlayerBar, MoveList, dialogs, âm thanh
-    ├── navigation/      NavHost + thanh điều hướng dưới
+    ├── components/      ChessBoardView (custom View vẽ bằng Canvas), PlayerBarView, MoveListAdapter, dialog, âm thanh
+    ├── navigation/      BaseActivity (edge-to-edge), Navigator (mở các Activity bằng Intent)
     ├── screens/         home, play, online, auth, profile, ranking, puzzle, learn, settings
-    └── theme/
+    └── theme/           AppColors, BoardColors
+
+app/src/main/res/layout/ ← giao diện XML: activity_*.xml, fragment_*.xml, item_*.xml
 ```
 
-Kiến trúc **MVVM**: Screen (Compose) → ViewModel (StateFlow) → Repository/Engine.
+Kiến trúc **MVVM**: Activity/Fragment (XML) → ViewModel (LiveData) → Repository/Engine.
 
 ## Chạy app
 
 1. Mở thư mục này bằng **Android Studio** (bản Ladybug 2024.2 trở lên) → đợi Gradle sync
-   (Android Studio có thể gợi ý nâng cấp AGP/Kotlin: cứ bấm đồng ý).
+   (Gradle JDK chọn JDK 17: Settings → Build Tools → Gradle → Gradle JDK).
 2. Chạy backend của bản web:
    - Spring Boot: `cd chess-backend && mvn spring-boot:run` (cổng 8080)
    - Socket server: `cd chess-online-server && npm install && node server.js` (cổng 3001)
 3. Địa chỉ server nằm trong `app/build.gradle.kts`:
-   ```kotlin
+   ```
    buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
    buildConfigField("String", "SOCKET_URL", "\"http://10.0.2.2:3001\"")
    ```
@@ -67,13 +72,18 @@ Kiến trúc **MVVM**: Screen (Compose) → ViewModel (StateFlow) → Repository
 - Ký hiệu nước đi đầy đủ hơn: `Nxe5`, `exd5`, `O-O`, `a8=Q`.
 - Bản web để **cả 2 client** gọi `POST /api/match/result` → Elo có thể bị cập nhật 2 lần.
   App chỉ cho người cầm quân Trắng gửi kết quả.
-- AI chạy trên luồng nền (`Dispatchers.Default`) với bản sao engine để không làm đứng giao diện.
+- AI chạy trên luồng nền (`ExecutorService`) với bản sao engine để không làm đứng giao diện.
 
 ## Gợi ý chia module (nhóm 4 người)
 
 | Thành viên | Module app | Việc tiếp theo nên làm |
 |---|---|---|
-| A | `engine/`, `ui/screens/play/`, `ChessBoard` | Thêm chiếu hết / hết nước đi / bắt tốt qua đường, hoàn tác nước đi |
+| A | `engine/`, `ui/screens/play/`, `ChessBoardView` | Thêm chiếu hết / hết nước đi / bắt tốt qua đường, hoàn tác nước đi |
 | B | `data/socket/`, `ui/screens/online/` | Thêm event `resign`, `offer_draw`, `rematch`, đồng hồ phía server trong `server.js` |
 | C | `data/remote/`, `auth/`, `profile/`, `ranking/` | Sửa hồ sơ, ảnh đại diện, xem lại ván đấu (cần lưu PGN ở backend) |
 | D | `puzzle/`, `learn/`, `settings/`, `home/` | Nạp thêm câu đố (Room DB), bạn bè + thách đấu, thông báo |
+
+## Kiểm thử
+
+- Unit test engine: `app/src/test/java/com/nnk/chessena/engine/ChessEngineTest.java`
+  (chuột phải → Run, hoặc `gradlew test`).

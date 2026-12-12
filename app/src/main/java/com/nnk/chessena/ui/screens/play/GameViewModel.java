@@ -1,0 +1,288 @@
+package com.nnk.chessena.ui.screens.play;
+
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
+
+import com.nnk.chessena.engine.ChessAI;
+import com.nnk.chessena.engine.ChessEngine;
+import com.nnk.chessena.engine.Difficulty;
+import com.nnk.chessena.engine.Move;
+import com.nnk.chessena.engine.MoveResult;
+import com.nnk.chessena.engine.Square;
+import com.nnk.chessena.ui.components.Event;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Logic ván cờ offline: đi quân, AI (chạy trên luồng nền), đồng hồ, gợi ý, đầu hàng.
+ * AI và gợi ý chạy bằng ExecutorService; kết quả đưa về luồng chính bằng Handler.
+ */
+public class GameViewModel extends ViewModel {
+
+    private final GameConfig config;
+    private final ChessEngine engine = new ChessEngine();
+    private final char playerColor;
+
+    private long whiteMillis;
+    private long blackMillis;
+    private boolean flipped;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private Runnable clockTask = null;
+    /** Tăng lên mỗi khi huỷ lượt AI – kết quả AI cũ sẽ bị bỏ qua */
+    private int aiGeneration = 0;
+    private boolean cleared = false;
+
+    private final MutableLiveData<GameUiState> state = new MutableLiveData<>(new GameUiState());
+    /** Phát âm thanh: true = ăn quân */
+    private final MutableLiveData<Event<Boolean>> sound = new MutableLiveData<>();
+
+    /** Người chơi đã đóng hộp thoại kết thúc ván (giữ lại khi Activity tạo lại). */
+    public boolean gameOverDismissed = false;
+
+    public GameViewModel(GameConfig config) {
+        this.config = config;
+        this.playerColor = config.playerColor == 'r'
+                ? (new Random().nextBoolean() ? 'w' : 'b')
+                : config.playerColor;
+        this.whiteMillis = config.minutes * 60_000L;
+        this.blackMillis = config.minutes * 60_000L;
+        this.flipped = config.mode == GameMode.AI && playerColor == 'b';
+        newGame();
+    }
+
+    /** Factory để ViewModelProvider tạo GameViewModel có tham số config. */
+    public static ViewModelProvider.Factory factory(GameConfig config) {
+        return new ViewModelProvider.Factory() {
+            @NonNull
+            @Override
+            @SuppressWarnings("unchecked")
+            public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
+                return (T) new GameViewModel(config);
+            }
+        };
+    }
+
+    public GameConfig getConfig() {
+        return config;
+    }
+
+    public LiveData<GameUiState> getState() {
+        return state;
+    }
+
+    public LiveData<Event<Boolean>> getSound() {
+        return sound;
+    }
+
+    private GameUiState current() {
+        GameUiState s = state.getValue();
+        return s != null ? s : new GameUiState();
+    }
+
+    public void newGame() {
+        cancelAi();
+        stopClock();
+        engine.reset();
+        whiteMillis = config.minutes * 60_000L;
+        blackMillis = config.minutes * 60_000L;
+        publish(null, Collections.emptyList(), null, false);
+        if (config.minutes > 0) startClock();
+        maybeAiMove();
+    }
+
+    private boolean isHumanTurn() {
+        return config.mode == GameMode.LOCAL || engine.getTurn() == playerColor;
+    }
+
+    public void onSquareClick(Square sq) {
+        GameUiState s = current();
+        if (s.gameOver != null || s.promotion != null || s.aiThinking || !isHumanTurn()) return;
+
+        String piece = engine.getBoard()[sq.r][sq.c];
+        Square sel = s.selected;
+        if (sel != null && s.hints.contains(sq)) {
+            doMove(sel, sq);
+        } else if (piece.length() == 2 && piece.charAt(0) == engine.getTurn()) {
+            publish(sq, engine.legalMovesFrom(sq.r, sq.c), s.lastMove, null);
+        } else {
+            publish(null, Collections.emptyList(), s.lastMove, null);
+        }
+    }
+
+    private void doMove(Square from, Square to) {
+        char mover = engine.getTurn();
+        MoveResult res = engine.movePiece(from.r, from.c, to.r, to.c);
+        if (!res.valid) return;
+        sound.setValue(new Event<>(res.captured != null && !res.captured.equals(ChessEngine.EMPTY)));
+
+        if (res.promotionPos != null && config.mode == GameMode.AI && mover != playerColor) {
+            engine.promote('q'); // AI luôn phong Hậu (giống applyMoveSilent bản web)
+        }
+        if (res.gameOver != null) stopClock();
+        publish(null, Collections.emptyList(), new Move(from, to), false);
+        if (engine.getPendingPromotion() == null) maybeAiMove();
+    }
+
+    public void onPromote(char piece) {
+        if (engine.promote(piece)) {
+            publish(null, Collections.emptyList(), current().lastMove, null);
+            maybeAiMove();
+        }
+    }
+
+    private void maybeAiMove() {
+        if (config.mode != GameMode.AI || engine.getGameOver() != null || engine.getTurn() == playerColor) return;
+        cancelAi();
+        GameUiState thinking = current().copy();
+        thinking.aiThinking = true;
+        state.setValue(thinking);
+
+        final int generation = aiGeneration;
+        // chờ một chút cho người chơi kịp thấy nước vừa đi (bản web dùng setTimeout 500ms)
+        handler.postDelayed(() -> {
+            if (generation != aiGeneration) return;
+            final ChessEngine snapshot = engine.copyForSearch();
+            executor.execute(() -> {
+                Move best = ChessAI.findBestMove(snapshot, config.difficulty);
+                handler.post(() -> {
+                    if (cleared || generation != aiGeneration) return;
+                    if (best == null) {
+                        engine.endGame(playerColor, "Máy hết nước đi – bạn thắng!");
+                        stopClock();
+                        publish(null, Collections.emptyList(), current().lastMove, false);
+                    } else {
+                        doMove(best.from, best.to);
+                    }
+                });
+            });
+        }, 350);
+    }
+
+    /** Gợi ý: dùng chính AI để tìm nước tốt cho người chơi. */
+    public void showHint() {
+        GameUiState s = current();
+        if (s.gameOver != null || s.aiThinking || !isHumanTurn()) return;
+        final ChessEngine snapshot = engine.copyForSearch();
+        executor.execute(() -> {
+            Move best = ChessAI.findBestMove(snapshot, Difficulty.HARD);
+            handler.post(() -> {
+                if (cleared || best == null) return;
+                publish(best.from, Collections.singletonList(best.to), s.lastMove, null);
+            });
+        });
+    }
+
+    public void resign() {
+        if (engine.getGameOver() != null) return;
+        char loser = config.mode == GameMode.AI ? playerColor : engine.getTurn();
+        char winner = loser == 'w' ? 'b' : 'w';
+        engine.endGame(winner, colorName(loser) + " xin thua");
+        cancelAi();
+        stopClock();
+        publish(null, Collections.emptyList(), current().lastMove, false);
+    }
+
+    public void flipBoard() {
+        flipped = !flipped;
+        GameUiState s = current().copy();
+        s.flipped = flipped;
+        state.setValue(s);
+    }
+
+    private void cancelAi() {
+        aiGeneration++;
+    }
+
+    private void startClock() {
+        stopClock();
+        clockTask = new Runnable() {
+            private long last = System.currentTimeMillis();
+
+            @Override
+            public void run() {
+                if (engine.getGameOver() != null) return;
+                long now = System.currentTimeMillis();
+                long elapsed = now - last;
+                last = now;
+                if (engine.getPendingPromotion() != null) {
+                    handler.postDelayed(this, 200);
+                    return;
+                }
+                if (engine.getTurn() == 'w') whiteMillis -= elapsed;
+                else blackMillis -= elapsed;
+                if (whiteMillis <= 0 || blackMillis <= 0) {
+                    char loser = whiteMillis <= 0 ? 'w' : 'b';
+                    whiteMillis = Math.max(0, whiteMillis);
+                    blackMillis = Math.max(0, blackMillis);
+                    engine.endGame(loser == 'w' ? 'b' : 'w', colorName(loser) + " hết giờ");
+                    cancelAi();
+                    publish(null, Collections.emptyList(), current().lastMove, false);
+                    return;
+                }
+                GameUiState s = current().copy();
+                s.whiteMillis = whiteMillis;
+                s.blackMillis = blackMillis;
+                state.setValue(s);
+                handler.postDelayed(this, 200);
+            }
+        };
+        handler.postDelayed(clockTask, 200);
+    }
+
+    private void stopClock() {
+        if (clockTask != null) handler.removeCallbacks(clockTask);
+        clockTask = null;
+    }
+
+    private void publish(Square selected, List<Square> hints, Move lastMove, Boolean aiThinking) {
+        Square promo = engine.getPendingPromotion();
+        Square check = (engine.getGameOver() == null && engine.isKingUnderAttack(engine.getTurn()))
+                ? engine.kingSquare(engine.getTurn()) : null;
+        GameUiState s = new GameUiState();
+        s.board = ChessEngine.deepCopy(engine.getBoard());
+        s.turn = engine.getTurn();
+        s.selected = selected;
+        s.hints = hints;
+        s.lastMove = lastMove;
+        s.moves = new ArrayList<>(engine.getMoveHistory());
+        s.whiteLost = new ArrayList<>(engine.getWhiteLost());
+        s.blackLost = new ArrayList<>(engine.getBlackLost());
+        s.whiteMillis = whiteMillis;
+        s.blackMillis = blackMillis;
+        s.timed = config.minutes > 0;
+        s.promotion = promo;
+        s.promotionColor = promo != null ? engine.getBoard()[promo.r][promo.c].charAt(0) : 'w';
+        s.gameOver = engine.getGameOver();
+        s.aiThinking = aiThinking != null ? aiThinking : current().aiThinking;
+        s.checkSquare = check;
+        s.playerColor = playerColor;
+        s.flipped = flipped;
+        state.setValue(s);
+    }
+
+    @Override
+    protected void onCleared() {
+        cleared = true;
+        cancelAi();
+        stopClock();
+        handler.removeCallbacksAndMessages(null);
+        executor.shutdownNow();
+    }
+
+    public static String colorName(char c) {
+        return c == 'w' ? "Trắng" : "Đen";
+    }
+}

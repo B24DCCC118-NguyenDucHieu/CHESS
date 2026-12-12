@@ -1,0 +1,125 @@
+package com.nnk.chessena.ui.screens.profile;
+
+import android.app.Application;
+
+import androidx.annotation.NonNull;
+import androidx.lifecycle.AndroidViewModel;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.Observer;
+import androidx.lifecycle.Transformations;
+
+import com.nnk.chessena.ChessenaApp;
+import com.nnk.chessena.data.ChessRepository;
+import com.nnk.chessena.data.local.Session;
+import com.nnk.chessena.data.remote.MatchItem;
+import com.nnk.chessena.data.remote.UserDto;
+
+import java.util.List;
+import java.util.Locale;
+
+/** Dùng chung cho Trang chủ và Hồ sơ: thông tin tài khoản (/api/user/me) + lịch sử đấu. */
+public class ProfileViewModel extends AndroidViewModel {
+
+    private final ChessRepository repo;
+    private final MutableLiveData<ProfileUiState> state = new MutableLiveData<>(new ProfileUiState());
+    private final LiveData<Session> sessionLive;
+    private final Observer<Session> sessionObserver = this::onSession;
+
+    public ProfileViewModel(@NonNull Application application) {
+        super(application);
+        ChessenaApp app = (ChessenaApp) application;
+        repo = app.getRepository();
+        sessionLive = Transformations.distinctUntilChanged(app.getSession().getSession());
+        sessionLive.observeForever(sessionObserver);
+    }
+
+    public LiveData<ProfileUiState> getState() {
+        return state;
+    }
+
+    private ProfileUiState current() {
+        ProfileUiState s = state.getValue();
+        return s != null ? s : new ProfileUiState();
+    }
+
+    private void onSession(Session s) {
+        if (s.isLoggedIn()) {
+            ProfileUiState next = current().copy();
+            next.loggedIn = true;
+            next.username = s.username;
+            state.setValue(next);
+            refresh();
+        } else {
+            state.setValue(new ProfileUiState());
+        }
+    }
+
+    public void refresh() {
+        String username = current().username;
+        if (username == null) return;
+        ProfileUiState loading = current().copy();
+        loading.loading = true;
+        loading.error = null;
+        state.setValue(loading);
+
+        // Gọi lần lượt /me rồi /history, xong cả hai mới cập nhật giao diện
+        repo.me(new ChessRepository.Callback<UserDto>() {
+            @Override
+            public void onSuccess(UserDto me) {
+                loadHistory(username, me, null);
+            }
+
+            @Override
+            public void onError(String message) {
+                loadHistory(username, null, message);
+            }
+        });
+    }
+
+    private void loadHistory(String username, UserDto me, String meError) {
+        repo.history(username, new ChessRepository.Callback<List<MatchItem>>() {
+            @Override
+            public void onSuccess(List<MatchItem> history) {
+                finish(me, history, meError);
+            }
+
+            @Override
+            public void onError(String message) {
+                finish(me, null, meError != null ? meError : message);
+            }
+        });
+    }
+
+    private void finish(UserDto me, List<MatchItem> history, String error) {
+        ProfileUiState s = current().copy();
+        s.loading = false;
+        if (me != null) s.user = me;
+        if (history != null) s.history = history;
+        s.error = error;
+        state.setValue(s);
+    }
+
+    public void logout() {
+        repo.logout();
+    }
+
+    @Override
+    protected void onCleared() {
+        sessionLive.removeObserver(sessionObserver);
+    }
+
+    /** 1 = thắng, -1 = thua, 0 = hoà (theo góc nhìn [me]) */
+    public static int outcomeFor(MatchItem m, String me) {
+        boolean iAmWhite = me != null && me.equalsIgnoreCase(m.playerWhiteUsername);
+        String result = m.result != null ? m.result.toUpperCase(Locale.ROOT) : "";
+        switch (result) {
+            case "WHITE_WIN":
+                return iAmWhite ? 1 : -1;
+            case "BLACK_WIN":
+                return iAmWhite ? -1 : 1;
+            default:
+                return 0;
+        }
+    }
+}

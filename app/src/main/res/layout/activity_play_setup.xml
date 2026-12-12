@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        style="@style/Widget.Chessena.Toolbar" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- Chỉ hiện khi đấu với máy -->
+            <LinearLayout
+                android:id="@+id/section_ai"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Widget.Chessena.SectionTitle"
+                    android:text="Mức độ" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chips_difficulty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:chipSpacingHorizontal="8dp"
+                    app:chipSpacingVertical="8dp" />
+
+                <TextView
+                    style="@style/Widget.Chessena.SectionTitle"
+                    android:layout_marginTop="20dp"
+                    android:text="Tôi cầm quân" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <include
+                        android:id="@+id/choice_white"
+                        layout="@layout/item_color_choice" />
+
+                    <include
+                        android:id="@+id/choice_random"
+                        layout="@layout/item_color_choice" />
+
+                    <include
+                        android:id="@+id/choice_black"
+                        layout="@layout/item_color_choice" />
+                </LinearLayout>
+
+                <Space
+                    android:layout_width="match_parent"
+                    android:layout_height="20dp" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/Widget.Chessena.SectionTitle"
+                android:text="Thời gian mỗi bên" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chips_time"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:chipSpacingHorizontal="8dp"
+                app:chipSpacingVertical="8dp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_start"
+        style="@style/Widget.Chessena.PrimaryButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="16dp"
+        android:text="Bắt đầu"
+        app:icon="@drawable/ic_play_arrow" />
+</LinearLayout>

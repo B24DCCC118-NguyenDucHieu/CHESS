@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        style="@style/Widget.Chessena.Toolbar" />
+
+    <!-- Danh sách nước đi -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rv_moves"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:background="@color/surface"
+        android:clipToPadding="false"
+        android:paddingHorizontal="8dp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <com.nnk.chessena.ui.components.PlayerBarView
+        android:id="@+id/bar_top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <com.nnk.chessena.ui.components.ChessBoardView
+        android:id="@+id/board"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <com.nnk.chessena.ui.components.PlayerBarView
+        android:id="@+id/bar_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="28dp">
+
+        <LinearLayout
+            android:id="@+id/status_thinking"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ProgressBar
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:indeterminateTint="@color/primary" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="  Máy đang suy nghĩ..."
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_check"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="Chiếu! Hãy bảo vệ Vua"
+            android:textColor="@color/danger"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <!-- Thanh hành động -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface"
+        android:orientation="horizontal"
+        android:paddingVertical="6dp">
+
+        <include
+            android:id="@+id/action_new"
+            layout="@layout/item_action" />
+
+        <include
+            android:id="@+id/action_hint"
+            layout="@layout/item_action" />
+
+        <include
+            android:id="@+id/action_flip"
+            layout="@layout/item_action" />
+
+        <include
+            android:id="@+id/action_resign"
+            layout="@layout/item_action" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,202 @@
+package com.nnk.chessena.engine;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Port AI từ chess.tsx: negamax + alpha-beta, đánh giá = giá trị quân + bảng vị trí (PST) + độ cơ động.
+ */
+public final class ChessAI {
+
+    private ChessAI() {
+    }
+
+    private static final int INF = 999_999;
+    private static final int KING_CAPTURE_SCORE = 100_000;
+
+    private static int pieceValue(char piece) {
+        switch (piece) {
+            case 'p': return 100;
+            case 'n': return 320;
+            case 'b': return 330;
+            case 'r': return 500;
+            case 'q': return 900;
+            case 'k': return 20000;
+            default: return 0;
+        }
+    }
+
+    private static final int[][] PST_PAWN = {
+            {0, 0, 0, 0, 0, 0, 0, 0},
+            {10, 10, 10, 10, 10, 10, 10, 10},
+            {5, 5, 10, 15, 15, 10, 5, 5},
+            {0, 0, 0, 20, 20, 0, 0, 0},
+            {5, -5, -10, 25, 25, -10, -5, 5},
+            {5, 10, 10, 20, 20, 10, 10, 5},
+            {50, 50, 50, 50, 50, 50, 50, 50},
+            {0, 0, 0, 0, 0, 0, 0, 0},
+    };
+    private static final int[][] PST_KNIGHT = {
+            {-50, -40, -30, -30, -30, -30, -40, -50},
+            {-40, -20, 0, 5, 5, 0, -20, -40},
+            {-30, 5, 10, 15, 15, 10, 5, -30},
+            {-30, 0, 15, 20, 20, 15, 0, -30},
+            {-30, 5, 15, 20, 20, 15, 5, -30},
+            {-30, 0, 10, 15, 15, 10, 0, -30},
+            {-40, -20, 0, 0, 0, 0, -20, -40},
+            {-50, -40, -30, -30, -30, -30, -40, -50},
+    };
+    private static final int[][] PST_BISHOP = PST_KNIGHT;
+    private static final int[][] PST_ROOK = {
+            {0, 0, 0, 5, 5, 0, 0, 0},
+            {0, 0, 0, 10, 10, 0, 0, 0},
+            {0, 0, 0, 10, 10, 0, 0, 0},
+            {0, 0, 0, 10, 10, 0, 0, 0},
+            {0, 0, 0, 10, 10, 0, 0, 0},
+            {0, 0, 0, 10, 10, 0, 0, 0},
+            {25, 25, 25, 25, 25, 25, 25, 25},
+            {0, 0, 0, 0, 0, 0, 0, 0},
+    };
+    private static final int[][] PST_QUEEN = PST_ROOK;
+    private static final int[][] PST_KING = {
+            {-30, -40, -40, -50, -50, -40, -40, -30},
+            {-30, -40, -40, -50, -50, -40, -40, -30},
+            {-30, -40, -40, -50, -50, -40, -40, -30},
+            {-30, -40, -40, -50, -50, -40, -40, -30},
+            {-20, -30, -30, -40, -40, -30, -30, -20},
+            {-10, -20, -20, -20, -20, -20, -20, -10},
+            {20, 20, 0, 0, 0, 0, 20, 20},
+            {20, 30, 10, 0, 0, 10, 30, 20},
+    };
+
+    private static int pstValue(char pieceChar, int row, int col, char color) {
+        int r = color == 'b' ? row : 7 - row;
+        switch (pieceChar) {
+            case 'p': return PST_PAWN[r][col];
+            case 'n': return PST_KNIGHT[r][col];
+            case 'b': return PST_BISHOP[r][col];
+            case 'r': return PST_ROOK[r][col];
+            case 'q': return PST_QUEEN[r][col];
+            case 'k': return PST_KING[r][col];
+            default: return 0;
+        }
+    }
+
+    /** Port evaluateBoard(): điểm dương có lợi cho Trắng. */
+    public static int evaluateBoard(ChessEngine engine) {
+        String[][] board = engine.getBoard();
+        int score = 0;
+        int mobilityWhite = 0;
+        int mobilityBlack = 0;
+        for (int r = 0; r < 8; r++) {
+            for (int c = 0; c < 8; c++) {
+                String p = board[r][c];
+                if (p.equals(ChessEngine.EMPTY)) continue;
+                char color = p.charAt(0);
+                char piece = p.charAt(1);
+                int v = pieceValue(piece) + pstValue(piece, r, c, color);
+                if (color == 'w') score += v; else score -= v;
+                int n = engine.getMoves(p, r, c).size();
+                if (color == 'w') mobilityWhite += n; else mobilityBlack += n;
+            }
+        }
+        score += 5 * (mobilityWhite - mobilityBlack);
+        return score;
+    }
+
+    private static final class Candidate {
+        final Square from;
+        final Square to;
+        final boolean isCapture;
+
+        Candidate(Square from, Square to, boolean isCapture) {
+            this.from = from;
+            this.to = to;
+            this.isCapture = isCapture;
+        }
+    }
+
+    private static List<Candidate> generate(ChessEngine engine) {
+        String[][] board = engine.getBoard();
+        char side = engine.getTurn();
+        List<Candidate> moves = new ArrayList<>(48);
+        for (int r = 0; r < 8; r++) {
+            for (int c = 0; c < 8; c++) {
+                String p = board[r][c];
+                if (p.equals(ChessEngine.EMPTY) || p.charAt(0) != side) continue;
+                for (Square m : engine.getMoves(p, r, c)) {
+                    moves.add(new Candidate(new Square(r, c), m, !board[m.r][m.c].equals(ChessEngine.EMPTY)));
+                }
+            }
+        }
+        // Ưu tiên nước ăn quân trước (giống bản web) để alpha-beta cắt tỉa tốt hơn (sort ổn định)
+        moves.sort((a, b) -> Boolean.compare(b.isCapture, a.isCapture));
+        return moves;
+    }
+
+    /** Port negamax(): trả về điểm theo góc nhìn bên đang tới lượt. */
+    private static int negamax(ChessEngine engine, int depth, int alphaIn, int beta) {
+        int sign = engine.getTurn() == 'w' ? 1 : -1;
+        if (depth == 0) return evaluateBoard(engine) * sign;
+
+        List<Candidate> moves = generate(engine);
+        if (moves.isEmpty()) return evaluateBoard(engine) * sign;
+
+        int alpha = alphaIn;
+        int value = Integer.MIN_VALUE + 1;
+        for (Candidate mv : moves) {
+            // Ăn được vua thì kết thúc luôn (luật bản web) – không cần tìm sâu hơn
+            String target = engine.getBoard()[mv.to.r][mv.to.c];
+            int score;
+            if (target.length() == 2 && target.charAt(1) == 'k') {
+                score = KING_CAPTURE_SCORE + depth;
+            } else {
+                engine.pushSnapshot();
+                engine.applyMoveSilent(mv.from.r, mv.from.c, mv.to.r, mv.to.c);
+                score = -negamax(engine, depth - 1, -beta, -alpha);
+                engine.popSnapshot();
+            }
+            if (score > value) value = score;
+            if (score > alpha) alpha = score;
+            if (alpha >= beta) break;
+        }
+        return value;
+    }
+
+    public static Move findBestMove(ChessEngine source, Difficulty difficulty) {
+        return findBestMove(source, difficulty, new Random());
+    }
+
+    /**
+     * Port makeAIMove(): thử mọi nước của bên đang tới lượt, chọn nước có điểm cao nhất
+     * (cộng thêm nhiễu ngẫu nhiên ±4 như bản web để AI không đi lặp lại).
+     * Chạy trên bản sao của engine nên an toàn khi gọi từ luồng nền.
+     */
+    public static Move findBestMove(ChessEngine source, Difficulty difficulty, Random random) {
+        ChessEngine engine = source.copyForSearch();
+        List<Candidate> all = generate(engine);
+        if (all.isEmpty()) return null;
+
+        double bestScore = Double.NEGATIVE_INFINITY;
+        Candidate best = all.get(random.nextInt(all.size()));
+        for (Candidate cand : all) {
+            String target = engine.getBoard()[cand.to.r][cand.to.c];
+            double score;
+            if (target.length() == 2 && target.charAt(1) == 'k') {
+                score = KING_CAPTURE_SCORE * 2;
+            } else {
+                engine.pushSnapshot();
+                engine.applyMoveSilent(cand.from.r, cand.from.c, cand.to.r, cand.to.c);
+                score = -negamax(engine, difficulty.depth - 1, -INF, INF);
+                engine.popSnapshot();
+            }
+            double adjusted = score + (random.nextDouble() * 8 - 4);
+            if (adjusted > bestScore) {
+                bestScore = adjusted;
+                best = cand;
+            }
+        }
+        return new Move(best.from, best.to);
+    }
+}

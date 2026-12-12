@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        style="@style/Widget.Chessena.Toolbar"
+        app:title="Cài đặt" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/Widget.Chessena.SectionTitle"
+                android:text="Giao diện bàn cờ" />
+
+            <!-- 4 ô xem trước theme (tạo trong SettingsActivity) -->
+            <LinearLayout
+                android:id="@+id/theme_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="16dp" />
+
+            <include
+                android:id="@+id/toggle_sound"
+                layout="@layout/item_toggle_row" />
+
+            <include
+                android:id="@+id/toggle_coords"
+                layout="@layout/item_toggle_row" />
+
+            <include
+                android:id="@+id/toggle_highlight"
+                layout="@layout/item_toggle_row" />
+
+            <TextView
+                style="@style/Widget.Chessena.SectionTitle"
+                android:layout_marginTop="24dp"
+                android:layout_marginBottom="0dp"
+                android:text="Máy chủ" />
+
+            <TextView
+                android:id="@+id/tv_api"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.Chessena.Secondary" />
+
+            <TextView
+                android:id="@+id/tv_socket"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.Chessena.Secondary" />
+
+            <TextView
+                android:id="@+id/tv_version"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textAppearance="@style/TextAppearance.Chessena.Secondary" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

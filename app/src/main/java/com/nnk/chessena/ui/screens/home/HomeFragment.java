@@ -1,0 +1,105 @@
+package com.nnk.chessena.ui.screens.home;
+
+import android.os.Bundle;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+
+import com.nnk.chessena.MainActivity;
+import com.nnk.chessena.R;
+import com.nnk.chessena.ui.components.GameWidgets;
+import com.nnk.chessena.ui.navigation.Navigator;
+import com.nnk.chessena.ui.screens.play.GameMode;
+import com.nnk.chessena.ui.screens.profile.ProfileUiState;
+import com.nnk.chessena.ui.screens.profile.ProfileViewModel;
+
+public class HomeFragment extends Fragment {
+
+    private View btnLogin;
+    private View userChip;
+    private TextView tvUsername;
+    private TextView tvElo;
+    private TextView tvAvatar;
+    private TextView tvOnlineSubtitle;
+    private View statsSection;
+    private View statPlayed;
+    private View statWins;
+    private View statRate;
+
+    public HomeFragment() {
+        super(R.layout.fragment_home);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        ProfileViewModel vm = new ViewModelProvider(requireActivity()).get(ProfileViewModel.class);
+
+        btnLogin = view.findViewById(R.id.btn_login);
+        userChip = view.findViewById(R.id.user_chip);
+        tvUsername = view.findViewById(R.id.tv_username);
+        tvElo = view.findViewById(R.id.tv_elo);
+        tvAvatar = view.findViewById(R.id.tv_avatar);
+        tvOnlineSubtitle = view.findViewById(R.id.tv_online_subtitle);
+        statsSection = view.findViewById(R.id.stats_section);
+        statPlayed = view.findViewById(R.id.stat_played);
+        statWins = view.findViewById(R.id.stat_wins);
+        statRate = view.findViewById(R.id.stat_rate);
+
+        btnLogin.setOnClickListener(v -> Navigator.openLogin(requireContext()));
+        userChip.setOnClickListener(v -> selectTab(R.id.nav_profile));
+        view.findViewById(R.id.card_online).setOnClickListener(v -> Navigator.openPlayOnline(requireContext()));
+
+        setupTile(view.findViewById(R.id.tile_bot), R.drawable.ic_smart_toy, "Chơi với máy", "5 mức độ • AI negamax",
+                () -> Navigator.openSetup(requireContext(), GameMode.AI));
+        setupTile(view.findViewById(R.id.tile_local), R.drawable.ic_groups, "Hai người chơi", "Chơi chung một điện thoại",
+                () -> Navigator.openSetup(requireContext(), GameMode.LOCAL));
+        setupTile(view.findViewById(R.id.tile_puzzle), R.drawable.ic_extension, "Câu đố", "Rèn chiến thuật mỗi ngày",
+                () -> selectTab(R.id.nav_puzzles));
+        setupTile(view.findViewById(R.id.tile_learn), R.drawable.ic_school, "Học cờ", "Cách đi quân & luật chơi",
+                () -> selectTab(R.id.nav_learn));
+
+        vm.getState().observe(getViewLifecycleOwner(), this::render);
+    }
+
+    private void selectTab(int id) {
+        ((MainActivity) requireActivity()).selectTab(id);
+    }
+
+    private void setupTile(View tile, int icon, String title, String subtitle, Runnable onClick) {
+        ((ImageView) tile.findViewById(R.id.iv_icon)).setImageResource(icon);
+        ((TextView) tile.findViewById(R.id.tv_title)).setText(title);
+        ((TextView) tile.findViewById(R.id.tv_subtitle)).setText(subtitle);
+        tile.setOnClickListener(v -> onClick.run());
+    }
+
+    private void render(ProfileUiState s) {
+        btnLogin.setVisibility(s.loggedIn ? View.GONE : View.VISIBLE);
+        userChip.setVisibility(s.loggedIn ? View.VISIBLE : View.GONE);
+        if (s.loggedIn) {
+            tvUsername.setText(s.username != null ? s.username : "");
+            tvElo.setText("Elo " + (s.user != null && s.user.elo != null ? s.user.elo : "—"));
+            GameWidgets.bindAvatar(tvAvatar, s.username != null ? s.username : "?");
+        }
+        tvOnlineSubtitle.setText(s.loggedIn
+                ? "Ghép trận ngẫu nhiên với người chơi khác • Tính Elo"
+                : "Đăng nhập để thi đấu với người chơi khác");
+
+        boolean showStats = s.loggedIn && !s.history.isEmpty();
+        statsSection.setVisibility(showStats ? View.VISIBLE : View.GONE);
+        if (showStats) {
+            bindStat(statPlayed, "Ván đã chơi", String.valueOf(s.history.size()));
+            bindStat(statWins, "Thắng", String.valueOf(s.wins()));
+            bindStat(statRate, "Tỉ lệ thắng", (s.wins() * 100 / s.history.size()) + "%");
+        }
+    }
+
+    private static void bindStat(View root, String label, String value) {
+        ((TextView) root.findViewById(R.id.tv_value)).setText(value);
+        ((TextView) root.findViewById(R.id.tv_label)).setText(label);
+    }
+}

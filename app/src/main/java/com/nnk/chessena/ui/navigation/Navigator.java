@@ -1,0 +1,66 @@
+package com.nnk.chessena.ui.navigation;
+
+import android.content.Context;
+import android.content.Intent;
+
+import com.nnk.chessena.ChessenaApp;
+import com.nnk.chessena.ui.screens.auth.LoginActivity;
+import com.nnk.chessena.ui.screens.online.OnlineGameActivity;
+import com.nnk.chessena.ui.screens.play.GameActivity;
+import com.nnk.chessena.ui.screens.play.GameConfig;
+import com.nnk.chessena.ui.screens.play.GameMode;
+import com.nnk.chessena.ui.screens.play.PlaySetupActivity;
+import com.nnk.chessena.ui.screens.puzzle.PuzzleActivity;
+import com.nnk.chessena.ui.screens.settings.SettingsActivity;
+
+/**
+ * Gom việc mở các màn hình vào một chỗ (thay cho NavHost của bản Compose).
+ * Các tab Trang chủ / Câu đố / Học / Xếp hạng / Hồ sơ nằm trong MainActivity.
+ */
+public final class Navigator {
+
+    private Navigator() {
+    }
+
+    public static void openLogin(Context context) {
+        openLogin(context, null);
+    }
+
+    /** @param info thông báo hiện ở đầu màn đăng nhập (vd "Đăng ký thành công!") */
+    public static void openLogin(Context context, String info) {
+        Intent i = new Intent(context, LoginActivity.class);
+        if (info != null) i.putExtra(LoginActivity.EXTRA_INFO, info);
+        context.startActivity(i);
+    }
+
+    /** Chơi online nếu đã đăng nhập, nếu chưa thì mở màn đăng nhập. */
+    public static void openPlayOnline(Context context) {
+        if (ChessenaApp.from(context).getSession().load().isLoggedIn()) {
+            context.startActivity(new Intent(context, OnlineGameActivity.class));
+        } else {
+            openLogin(context);
+        }
+    }
+
+    public static void openSetup(Context context, GameMode mode) {
+        Intent i = new Intent(context, PlaySetupActivity.class);
+        i.putExtra(PlaySetupActivity.EXTRA_MODE, mode.name());
+        context.startActivity(i);
+    }
+
+    public static void openGame(Context context, GameConfig config) {
+        Intent i = new Intent(context, GameActivity.class);
+        config.writeTo(i);
+        context.startActivity(i);
+    }
+
+    public static void openPuzzle(Context context, int index) {
+        Intent i = new Intent(context, PuzzleActivity.class);
+        i.putExtra(PuzzleActivity.EXTRA_INDEX, index);
+        context.startActivity(i);
+    }
+
+    public static void openSettings(Context context) {
+        context.startActivity(new Intent(context, SettingsActivity.class));
+    }
+}
