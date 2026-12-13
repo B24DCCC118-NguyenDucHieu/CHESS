@@ -71,7 +71,7 @@ public class ChessRepository {
     public void ranking(Callback<List<RankingItem>> cb) {
         execute(api.ranking(), list -> {
             List<RankingItem> sorted = new ArrayList<>(list);
-            sorted.sort((a, b) -> Integer.compare(b.elo, a.elo));
+            sorted.sort((a, b) -> Double.compare(b.elo, a.elo));
             return sorted;
         }, cb);
     }

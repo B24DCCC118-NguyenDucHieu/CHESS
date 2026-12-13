@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Port AI từ chess.tsx: negamax + alpha-beta, đánh giá = giá trị quân + bảng vị trí (PST) + độ cơ động.
+ * AI: negamax + alpha-beta, đánh giá = giá trị quân + bảng vị trí (PST) + độ cơ động.
  */
 public final class ChessAI {
 
@@ -130,7 +130,7 @@ public final class ChessAI {
                 }
             }
         }
-        // Ưu tiên nước ăn quân trước (giống bản web) để alpha-beta cắt tỉa tốt hơn (sort ổn định)
+        // Ưu tiên nước ăn quân trước để alpha-beta cắt tỉa tốt hơn (sort ổn định)
         moves.sort((a, b) -> Boolean.compare(b.isCapture, a.isCapture));
         return moves;
     }
@@ -146,7 +146,7 @@ public final class ChessAI {
         int alpha = alphaIn;
         int value = Integer.MIN_VALUE + 1;
         for (Candidate mv : moves) {
-            // Ăn được vua thì kết thúc luôn (luật bản web) – không cần tìm sâu hơn
+            // Ăn được vua thì kết thúc luôn (theo luật) – không cần tìm sâu hơn
             String target = engine.getBoard()[mv.to.r][mv.to.c];
             int score;
             if (target.length() == 2 && target.charAt(1) == 'k') {
@@ -170,7 +170,7 @@ public final class ChessAI {
 
     /**
      * Port makeAIMove(): thử mọi nước của bên đang tới lượt, chọn nước có điểm cao nhất
-     * (cộng thêm nhiễu ngẫu nhiên ±4 như bản web để AI không đi lặp lại).
+     * (cộng thêm nhiễu ngẫu nhiên ±4 để AI không đi lặp lại).
      * Chạy trên bản sao của engine nên an toàn khi gọi từ luồng nền.
      */
     public static Move findBestMove(ChessEngine source, Difficulty difficulty, Random random) {

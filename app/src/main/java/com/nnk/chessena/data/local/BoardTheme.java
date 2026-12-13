@@ -2,7 +2,7 @@ package com.nnk.chessena.data.local;
 
 public enum BoardTheme {
     GREEN("Xanh lá"),
-    BROWN("Nâu gỗ (như bản web)"),
+    BROWN("Nâu gỗ"),
     BLUE("Xanh dương"),
     GRAY("Xám");
 

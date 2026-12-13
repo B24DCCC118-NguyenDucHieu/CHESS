@@ -4,15 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Port từ dự án web kì trước:
- *  - chesswebsite/src/components/chess.tsx  (getMoves, canCastle, movePiece, promote, toChessNotation)
- *  - chess-online-server/ChessEngine.js     (cấu trúc class, movePiece trả về kết quả)
+ * Engine cờ: getMoves, canCastle, movePiece, promote, toChessNotation.
  *
- * Giữ nguyên cách biểu diễn bàn cờ của bản web:
+ * Cách biểu diễn bàn cờ:
  *   board[row][col] là String 2 ký tự: màu ('w'/'b') + loại quân ('p','r','n','b','q','k'),
  *   ô trống là "__". Hàng 0 là phía quân Đen, hàng 7 là phía quân Trắng.
  *
- * Giữ nguyên luật như bản web: ván kết thúc khi một bên ĂN ĐƯỢC VUA của đối phương.
+ * Luật: ván kết thúc khi một bên ĂN ĐƯỢC VUA của đối phương.
  */
 public class ChessEngine {
 
@@ -56,7 +54,7 @@ public class ChessEngine {
     private char turn = 'w';
     private MovedFlags moved = new MovedFlags();
     private final List<MoveRecord> moveHistory = new ArrayList<>();
-    /** Quân Trắng đã bị ăn (giống whiteLost trong bản web) */
+    /** Quân Trắng đã bị ăn */
     private final List<String> whiteLost = new ArrayList<>();
     /** Quân Đen đã bị ăn */
     private final List<String> blackLost = new ArrayList<>();
@@ -125,7 +123,7 @@ public class ChessEngine {
     }
 
     // ------------------------------------------------------------------
-    //  getMoves – port 1:1 từ chess.tsx / ChessEngine.js
+    //  getMoves
     // ------------------------------------------------------------------
     public List<Square> getMoves(String piece, int r, int c) {
         List<Square> moves = new ArrayList<>(28);
@@ -180,7 +178,7 @@ public class ChessEngine {
         return moves;
     }
 
-    /** Port từ canCastle() – điều kiện nhập thành giống hệt bản web. */
+    /** Điều kiện nhập thành. */
     public boolean canCastle(int row, CastleSide side) {
         String[][] b = board;
         MovedFlags m = moved;
@@ -228,7 +226,7 @@ public class ChessEngine {
 
     /**
      * Bổ sung cho giao diện (không đổi luật): vua màu [color] có đang bị quân đối phương nhắm tới không.
-     * Dùng để tô đỏ ô vua và hiện chữ "Chiếu!" – vì theo luật bản web, để vua bị ăn là thua.
+     * Dùng để tô đỏ ô vua và hiện chữ "Chiếu!" – vì theo luật, để vua bị ăn là thua.
      */
     public boolean isKingUnderAttack(char color) {
         Square king = kingSquare(color);
@@ -253,7 +251,7 @@ public class ChessEngine {
     }
 
     // ------------------------------------------------------------------
-    //  movePiece – port từ chess.tsx (bản offline có chọn quân phong cấp)
+    //  movePiece (bản offline có chọn quân phong cấp)
     // ------------------------------------------------------------------
     public MoveResult movePiece(int fromRow, int fromCol, int toRow, int toCol) {
         if (gameOver != null || pendingPromotion != null) return MoveResult.INVALID;
@@ -280,7 +278,7 @@ public class ChessEngine {
         b[fromRow][fromCol] = EMPTY;
         b[toRow][toCol] = piece;
 
-        // Luật của bản web: ăn được vua là thắng
+        // Luật: ăn được vua là thắng
         if (captured.equals("wk") || captured.equals("bk")) {
             char winner = captured.equals("wk") ? 'b' : 'w';
             GameOver over = new GameOver(winner, winner == 'w' ? "Trắng thắng!" : "Đen thắng!");
@@ -320,7 +318,7 @@ public class ChessEngine {
     }
 
     // ------------------------------------------------------------------
-    //  Dùng cho AI: applyMoveSilent + snapshot (port từ chess.tsx)
+    //  Dùng cho AI: applyMoveSilent + snapshot
     // ------------------------------------------------------------------
     private static final class Snapshot {
         final String[][] board;

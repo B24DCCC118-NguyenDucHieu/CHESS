@@ -7,7 +7,7 @@ import android.os.Looper;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
-/** Thay cho localStorage("token"/"username") của bản web – lưu bằng SharedPreferences. */
+/** Lưu token/username đăng nhập bằng SharedPreferences. */
 public class SessionStore {
     private static final String PREFS = "session";
     private static final String TOKEN = "token";

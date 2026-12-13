@@ -1,13 +1,18 @@
 package com.nnk.chessena.data.socket;
 
+import com.nnk.chessena.engine.Move;
+import com.nnk.chessena.engine.MoveRecord;
 import com.nnk.chessena.engine.Square;
 
 import java.util.List;
 
 /**
- * Các sự kiện nhận từ server Socket.IO (tên event giữ nguyên như bản web: playerColor, startGame,
+ * Các sự kiện nhận từ server Socket.IO (tên event: playerColor, startGame,
  * waitingForOpponent, bothPlayersJoined, valid_moves, move_broadcast, promotion_required,
- * promotion_done, invalidMove, game_over, match_result, opponentLeft).
+ * promotion_done, invalidMove, game_over, match_result, opponentLeft) + các event mới:
+ * resign, offer_draw / draw_offered, respond_draw / draw_declined, đồng hồ (clock, mili giây),
+ * offer_rematch / rematch_offered, respond_rematch / rematch_declined / rematch_unavailable,
+ * rejoin_game / resume_game / rejoin_failed, opponent_disconnected / opponent_reconnected.
  */
 public abstract class OnlineEvent {
 
@@ -50,6 +55,27 @@ public abstract class OnlineEvent {
     }
 
     public static final class BothPlayersJoined extends OnlineEvent {
+        public final String whiteUsername;
+        public final String blackUsername;
+        /** Thời gian còn lại (ms); null nếu server không gửi đồng hồ */
+        public final Clock clock;
+
+        public BothPlayersJoined(String whiteUsername, String blackUsername, Clock clock) {
+            this.whiteUsername = whiteUsername;
+            this.blackUsername = blackUsername;
+            this.clock = clock;
+        }
+    }
+
+    /** Thời gian còn lại của 2 bên (mili giây) do server gửi. */
+    public static final class Clock {
+        public final long whiteMs;
+        public final long blackMs;
+
+        public Clock(long whiteMs, long blackMs) {
+            this.whiteMs = whiteMs;
+            this.blackMs = blackMs;
+        }
     }
 
     public static final class ValidMoves extends OnlineEvent {
@@ -67,14 +93,17 @@ public abstract class OnlineEvent {
         public final String notation;
         public final String[][] board;
         public final char turn;
+        public final Clock clock;
 
-        public MoveBroadcast(Square from, Square to, String captured, String notation, String[][] board, char turn) {
+        public MoveBroadcast(Square from, Square to, String captured, String notation, String[][] board, char turn,
+                             Clock clock) {
             this.from = from;
             this.to = to;
             this.captured = captured;
             this.notation = notation;
             this.board = board;
             this.turn = turn;
+            this.clock = clock;
         }
     }
 
@@ -106,9 +135,12 @@ public abstract class OnlineEvent {
 
     public static final class GameOverEvent extends OnlineEvent {
         public final String winner;
+        /** king | resign | timeout | abandon | draw (null với server cũ) */
+        public final String reason;
 
-        public GameOverEvent(String winner) {
+        public GameOverEvent(String winner, String reason) {
             this.winner = winner;
+            this.reason = reason;
         }
     }
 
@@ -116,14 +148,82 @@ public abstract class OnlineEvent {
         public final String winnerCode;
         public final String whiteUsername;
         public final String blackUsername;
+        public final String reason;
 
-        public MatchResult(String winnerCode, String whiteUsername, String blackUsername) {
+        public MatchResult(String winnerCode, String whiteUsername, String blackUsername, String reason) {
             this.winnerCode = winnerCode;
             this.whiteUsername = whiteUsername;
             this.blackUsername = blackUsername;
+            this.reason = reason;
         }
     }
 
     public static final class OpponentLeft extends OnlineEvent {
+    }
+
+    /** Đối thủ xin hoà */
+    public static final class DrawOffered extends OnlineEvent {
+    }
+
+    /** Đối thủ từ chối lời xin hoà của mình */
+    public static final class DrawDeclined extends OnlineEvent {
+    }
+
+    /** Đối thủ mời đấu lại */
+    public static final class RematchOffered extends OnlineEvent {
+    }
+
+    /** Đối thủ từ chối đấu lại */
+    public static final class RematchDeclined extends OnlineEvent {
+    }
+
+    /** Không đấu lại được (đối thủ đã rời phòng) */
+    public static final class RematchUnavailable extends OnlineEvent {
+    }
+
+    /** Đối thủ mất kết nối, server giữ chỗ trong graceMs */
+    public static final class OpponentDisconnected extends OnlineEvent {
+        public final long graceMs;
+
+        public OpponentDisconnected(long graceMs) {
+            this.graceMs = graceMs;
+        }
+    }
+
+    /** Đối thủ đã vào lại ván */
+    public static final class OpponentReconnected extends OnlineEvent {
+    }
+
+    /** Không vào lại được ván cũ (ván đã kết thúc khi mình mất kết nối) */
+    public static final class RejoinFailed extends OnlineEvent {
+    }
+
+    /** Vào lại ván đang dở: server gửi toàn bộ trạng thái ván */
+    public static final class ResumeGame extends OnlineEvent {
+        public final char color;
+        public final String[][] board;
+        public final char turn;
+        public final Clock clock;
+        public final String whiteUsername;
+        public final String blackUsername;
+        public final List<MoveRecord> moves;
+        public final List<String> whiteLost;
+        public final List<String> blackLost;
+        public final Move lastMove;
+
+        public ResumeGame(char color, String[][] board, char turn, Clock clock, String whiteUsername,
+                          String blackUsername, List<MoveRecord> moves, List<String> whiteLost,
+                          List<String> blackLost, Move lastMove) {
+            this.color = color;
+            this.board = board;
+            this.turn = turn;
+            this.clock = clock;
+            this.whiteUsername = whiteUsername;
+            this.blackUsername = blackUsername;
+            this.moves = moves;
+            this.whiteLost = whiteLost;
+            this.blackLost = blackLost;
+            this.lastMove = lastMove;
+        }
     }
 }

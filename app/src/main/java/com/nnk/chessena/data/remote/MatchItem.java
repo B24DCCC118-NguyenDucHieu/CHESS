@@ -4,10 +4,11 @@ public class MatchItem {
     public long id;
     public String playerWhiteUsername;
     public String playerBlackUsername;
-    public int whiteEloBefore;
-    public int whiteEloAfter;
-    public int blackEloBefore;
-    public int blackEloAfter;
+    /** Server lưu Elo dạng số thực (vd 1215.26) nên dùng double, khi hiển thị thì làm tròn. */
+    public double whiteEloBefore;
+    public double whiteEloAfter;
+    public double blackEloBefore;
+    public double blackEloAfter;
     public String result;
     public String playedAt;
 }

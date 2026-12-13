@@ -4,6 +4,8 @@ import android.os.Handler;
 import android.os.Looper;
 
 import com.nnk.chessena.BuildConfig;
+import com.nnk.chessena.engine.Move;
+import com.nnk.chessena.engine.MoveRecord;
 import com.nnk.chessena.engine.Square;
 
 import org.json.JSONArray;
@@ -19,8 +21,8 @@ import io.socket.client.IO;
 import io.socket.client.Socket;
 
 /**
- * Client Socket.IO nói chuyện với chess-online-server (server.js của bản web, cổng 3001).
- * Tên event giữ nguyên như bản web: joinGame, get_valid_moves, req_move, promote,
+ * Client Socket.IO nói chuyện với socket server (cổng 3001).
+ * Tên event: joinGame, get_valid_moves, req_move, promote,
  * playerColor, startGame, waitingForOpponent, bothPlayersJoined, valid_moves,
  * move_broadcast, promotion_required, promotion_done, invalidMove, game_over, match_result, opponentLeft.
  * Sự kiện được chuyển về luồng chính trước khi gọi [Listener].
@@ -61,8 +63,7 @@ public class OnlineGameClient {
             if (a instanceof Exception) msg = ((Exception) a).getMessage();
             if (msg == null && a instanceof JSONObject) msg = ((JSONObject) a).optString("message");
             if (msg == null && a != null) msg = a.toString();
-            if (msg == null) msg = "Không kết nối được";
-            emit(new OnlineEvent.ConnectError(msg));
+            emit(new OnlineEvent.ConnectError(connectErrorMessage(msg)));
         });
         s.on(Socket.EVENT_DISCONNECT, args -> emit(new OnlineEvent.Disconnected()));
 
@@ -82,7 +83,13 @@ public class OnlineGameClient {
             }
         });
         s.on("waitingForOpponent", args -> emit(new OnlineEvent.WaitingForOpponent()));
-        s.on("bothPlayersJoined", args -> emit(new OnlineEvent.BothPlayersJoined()));
+        s.on("bothPlayersJoined", args -> {
+            JSONObject o = firstObject(args);
+            emit(new OnlineEvent.BothPlayersJoined(
+                    o != null ? nullIfEmpty(o.optString("whiteUsername")) : null,
+                    o != null ? nullIfEmpty(o.optString("blackUsername")) : null,
+                    o != null ? toClock(o.optJSONObject("clock")) : null));
+        });
         s.on("valid_moves", args -> {
             JSONObject o = firstObject(args);
             if (o == null) return;
@@ -106,7 +113,8 @@ public class OnlineGameClient {
                         result != null ? nullIfEmpty(result.optString("captured")) : null,
                         result != null ? nullIfEmpty(result.optString("notation")) : null,
                         toBoard(o.getJSONArray("board")),
-                        turnOf(o)
+                        turnOf(o),
+                        toClock(o.optJSONObject("clock"))
                 ));
             } catch (JSONException ignored) {
             }
@@ -129,15 +137,14 @@ public class OnlineGameClient {
         });
         s.on("invalidMove", args -> {
             JSONObject o = firstObject(args);
-            String reason = o != null ? o.optString("reason") : null;
-            if (reason == null || reason.isEmpty()) reason = "Nước đi không hợp lệ";
-            emit(new OnlineEvent.InvalidMove(reason));
+            emit(new OnlineEvent.InvalidMove(invalidReason(o != null ? o.optString("reason") : null)));
         });
         s.on("game_over", args -> {
             JSONObject o = firstObject(args);
             if (o == null) return;
             JSONObject result = o.optJSONObject("result");
-            emit(new OnlineEvent.GameOverEvent(result != null ? result.optString("winner") : ""));
+            emit(new OnlineEvent.GameOverEvent(result != null ? result.optString("winner") : "",
+                    nullIfEmpty(o.optString("reason"))));
         });
         s.on("match_result", args -> {
             JSONObject o = firstObject(args);
@@ -145,10 +152,54 @@ public class OnlineGameClient {
             emit(new OnlineEvent.MatchResult(
                     o.optString("winnerCode", o.optString("winner", "DRAW")),
                     nullIfEmpty(o.optString("whiteUsername")),
-                    nullIfEmpty(o.optString("blackUsername"))
+                    nullIfEmpty(o.optString("blackUsername")),
+                    nullIfEmpty(o.optString("reason"))
             ));
         });
         s.on("opponentLeft", args -> emit(new OnlineEvent.OpponentLeft()));
+        s.on("draw_offered", args -> emit(new OnlineEvent.DrawOffered()));
+        s.on("draw_declined", args -> emit(new OnlineEvent.DrawDeclined()));
+        s.on("rematch_offered", args -> emit(new OnlineEvent.RematchOffered()));
+        s.on("rematch_declined", args -> emit(new OnlineEvent.RematchDeclined()));
+        s.on("rematch_unavailable", args -> emit(new OnlineEvent.RematchUnavailable()));
+        s.on("opponent_disconnected", args -> {
+            JSONObject o = firstObject(args);
+            emit(new OnlineEvent.OpponentDisconnected(o != null ? o.optLong("graceMs", 30000) : 30000));
+        });
+        s.on("opponent_reconnected", args -> emit(new OnlineEvent.OpponentReconnected()));
+        s.on("rejoin_failed", args -> emit(new OnlineEvent.RejoinFailed()));
+        s.on("resume_game", args -> {
+            JSONObject o = firstObject(args);
+            if (o == null) return;
+            try {
+                List<MoveRecord> moves = new ArrayList<>();
+                JSONArray arr = o.optJSONArray("moves");
+                if (arr != null) {
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject m = arr.getJSONObject(i);
+                        String color = m.optString("color", "w");
+                        moves.add(new MoveRecord(m.optString("notation", "?"), color.isEmpty() ? 'w' : color.charAt(0)));
+                    }
+                }
+                JSONObject last = o.optJSONObject("lastMove");
+                Move lastMove = last != null
+                        ? new Move(toSquare(last.getJSONObject("from")), toSquare(last.getJSONObject("to")))
+                        : null;
+                String color = o.optString("color", "w");
+                emit(new OnlineEvent.ResumeGame(
+                        color.isEmpty() ? 'w' : color.charAt(0),
+                        toBoard(o.getJSONArray("board")),
+                        turnOf(o),
+                        toClock(o.optJSONObject("clock")),
+                        nullIfEmpty(o.optString("whiteUsername")),
+                        nullIfEmpty(o.optString("blackUsername")),
+                        moves,
+                        toStringList(o.optJSONArray("whiteLost")),
+                        toStringList(o.optJSONArray("blackLost")),
+                        lastMove));
+            } catch (JSONException ignored) {
+            }
+        });
 
         s.connect();
     }
@@ -177,6 +228,39 @@ public class OnlineGameClient {
         }
     }
 
+    /** Sau khi kết nối lại: xin vào lại ván đang dở (không ghép trận mới) */
+    public void rejoinGame() {
+        if (socket != null) socket.emit("rejoin_game");
+    }
+
+    public void offerRematch() {
+        if (socket != null) socket.emit("offer_rematch");
+    }
+
+    public void respondRematch(boolean accept) {
+        if (socket == null) return;
+        try {
+            socket.emit("respond_rematch", new JSONObject().put("accept", accept));
+        } catch (JSONException ignored) {
+        }
+    }
+
+    public void resign() {
+        if (socket != null) socket.emit("resign");
+    }
+
+    public void offerDraw() {
+        if (socket != null) socket.emit("offer_draw");
+    }
+
+    public void respondDraw(boolean accept) {
+        if (socket == null) return;
+        try {
+            socket.emit("respond_draw", new JSONObject().put("accept", accept));
+        } catch (JSONException ignored) {
+        }
+    }
+
     public void disconnect() {
         if (socket != null) {
             socket.off();
@@ -190,6 +274,34 @@ public class OnlineGameClient {
             Listener l = listener;
             if (l != null) l.onEvent(e);
         });
+    }
+
+    private static List<String> toStringList(JSONArray arr) {
+        List<String> list = new ArrayList<>();
+        if (arr == null) return list;
+        for (int i = 0; i < arr.length(); i++) list.add(arr.optString(i));
+        return list;
+    }
+
+    private static OnlineEvent.Clock toClock(JSONObject o) {
+        if (o == null || !o.has("w") || !o.has("b")) return null;
+        return new OnlineEvent.Clock(o.optLong("w"), o.optLong("b"));
+    }
+
+    /** Lỗi kết nối (socket.io trả tiếng Anh) -> câu tiếng Việt dễ hiểu */
+    private static String connectErrorMessage(String msg) {
+        if ("Invalid token".equals(msg) || "No token".equals(msg)) {
+            return "Phiên đăng nhập không hợp lệ hoặc đã hết hạn, hãy đăng nhập lại";
+        }
+        return "Không kết nối được máy chủ chơi online. Kiểm tra mạng hoặc server (cổng 3001) rồi thử lại.";
+    }
+
+    /** Lý do server từ chối nước đi (server gửi tiếng Anh) -> tiếng Việt */
+    private static String invalidReason(String reason) {
+        if ("Not your turn".equals(reason)) return "Chưa đến lượt bạn";
+        if ("Not your piece".equals(reason)) return "Đó không phải quân của bạn";
+        if ("Game is not in progress".equals(reason)) return "Ván đấu đã kết thúc";
+        return "Nước đi không hợp lệ";
     }
 
     private static JSONObject firstObject(Object[] args) {

@@ -6,7 +6,7 @@ import android.media.SoundPool;
 
 import com.nnk.chessena.R;
 
-/** Âm thanh đi quân / ăn quân (move.mp3, capture.mp3 từ bản web). */
+/** Âm thanh đi quân / ăn quân (move.mp3, capture.mp3). */
 public class SoundPlayer {
     private final SoundPool pool;
     private final int moveId;

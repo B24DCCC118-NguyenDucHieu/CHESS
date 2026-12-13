@@ -40,9 +40,9 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.ViewHolder> 
         MatchItem m = items.get(position);
         boolean iAmWhite = me != null && me.equalsIgnoreCase(m.playerWhiteUsername);
         String opponent = iAmWhite ? m.playerBlackUsername : m.playerWhiteUsername;
-        int before = iAmWhite ? m.whiteEloBefore : m.blackEloBefore;
-        int after = iAmWhite ? m.whiteEloAfter : m.blackEloAfter;
-        int delta = after - before;
+        long before = Math.round(iAmWhite ? m.whiteEloBefore : m.blackEloBefore);
+        long after = Math.round(iAmWhite ? m.whiteEloAfter : m.blackEloAfter);
+        long delta = after - before;
 
         String label;
         int color;

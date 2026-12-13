@@ -126,14 +126,53 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_new_game"
-            style="@style/Widget.Chessena.PrimaryButton"
+        <!-- Thanh hành động khi đang chơi -->
+        <LinearLayout
+            android:id="@+id/actions_playing"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_margin="16dp"
-            android:text="Tìm ván mới"
-            android:visibility="gone"
-            app:icon="@drawable/ic_refresh" />
+            android:background="@color/surface"
+            android:orientation="horizontal"
+            android:paddingVertical="6dp"
+            android:visibility="gone">
+
+            <include
+                android:id="@+id/action_draw"
+                layout="@layout/item_action" />
+
+            <include
+                android:id="@+id/action_resign"
+                layout="@layout/item_action" />
+        </LinearLayout>
+
+        <!-- Khi hết ván: đấu lại với đối thủ vừa rồi hoặc tìm ván mới -->
+        <LinearLayout
+            android:id="@+id/actions_ended"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_rematch"
+                style="@style/Widget.Chessena.SecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:text="Đấu lại"
+                app:icon="@drawable/ic_swap_vert" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_new_game"
+                style="@style/Widget.Chessena.PrimaryButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Tìm ván mới"
+                app:icon="@drawable/ic_refresh" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

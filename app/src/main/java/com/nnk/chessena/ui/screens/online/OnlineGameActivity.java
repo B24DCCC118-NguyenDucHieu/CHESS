@@ -1,8 +1,12 @@
 package com.nnk.chessena.ui.screens.online;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -12,6 +16,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.nnk.chessena.ChessenaApp;
 import com.nnk.chessena.R;
 import com.nnk.chessena.data.local.AppSettings;
@@ -47,10 +52,33 @@ public class OnlineGameActivity extends BaseActivity {
     private ChessBoardView board;
     private TextView tvStatus;
     private View btnNewGame;
+    private View actionsEnded;
+    private Button btnRematch;
+    private View actionsPlaying;
+    private TextView tvDrawLabel;
     private SoundPlayer soundPlayer;
 
     private AlertDialog promotionDialog;
     private AlertDialog resultDialog;
+    private AlertDialog drawDialog;
+    private AlertDialog rematchDialog;
+
+    /** Đếm ngược đồng hồ trên màn hình (thời gian thật do server quyết định) */
+    private final Handler clockHandler = new Handler(Looper.getMainLooper());
+    private final Runnable clockTick = new Runnable() {
+        @Override
+        public void run() {
+            OnlineUiState s = state;
+            if (s != null && s.status == OnlineStatus.PLAYING) {
+                long now = SystemClock.elapsedRealtime();
+                Integer w = s.secondsLeft('w', now);
+                Integer b = s.secondsLeft('b', now);
+                // chỉ vẽ lại khi số giây hiển thị thay đổi
+                if (w != null && b != null && (w != shownWhite || b != shownBlack)) renderPlayerBars(s);
+            }
+            clockHandler.postDelayed(this, 250);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -83,6 +111,22 @@ public class OnlineGameActivity extends BaseActivity {
         tvStatus = findViewById(R.id.tv_status);
         btnNewGame = findViewById(R.id.btn_new_game);
         btnNewGame.setOnClickListener(v -> vm.playAgain());
+        actionsEnded = findViewById(R.id.actions_ended);
+        btnRematch = findViewById(R.id.btn_rematch);
+        btnRematch.setOnClickListener(v -> vm.offerRematch());
+        actionsPlaying = findViewById(R.id.actions_playing);
+        tvDrawLabel = setupAction(R.id.action_draw, R.drawable.ic_draw, "Xin hoà", () -> {
+            if (state != null && state.status == OnlineStatus.PLAYING && !state.drawPending) {
+                GameWidgets.showConfirmDialog(this, "Xin hoà?", "Gửi lời mời hoà cho đối thủ?", "Xin hoà",
+                        () -> vm.offerDraw());
+            }
+        });
+        setupAction(R.id.action_resign, R.drawable.ic_flag, "Đầu hàng", () -> {
+            if (state != null && state.status == OnlineStatus.PLAYING) {
+                GameWidgets.showConfirmDialog(this, "Đầu hàng?",
+                        "Bạn sẽ bị xử thua và mất Elo cho ván này.", "Đầu hàng", () -> vm.resign());
+            }
+        });
         findViewById(R.id.btn_cancel).setOnClickListener(v -> {
             vm.leave();
             finish();
@@ -103,10 +147,32 @@ public class OnlineGameActivity extends BaseActivity {
         });
     }
 
+    private TextView setupAction(int id, int icon, String label, Runnable onClick) {
+        View item = findViewById(id);
+        ((ImageView) item.findViewById(R.id.iv_icon)).setImageResource(icon);
+        TextView tvLabel = item.findViewById(R.id.tv_label);
+        tvLabel.setText(label);
+        item.setContentDescription(label);
+        item.setOnClickListener(v -> onClick.run());
+        return tvLabel;
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        clockHandler.post(clockTick);
+    }
+
+    @Override
+    protected void onStop() {
+        clockHandler.removeCallbacks(clockTick);
+        super.onStop();
+    }
+
     private void exit() {
         if (state != null && state.status == OnlineStatus.PLAYING) {
             GameWidgets.showConfirmDialog(this, "Rời trận?",
-                    "Nếu rời trận, đối thủ sẽ được thông báo và ván đấu kết thúc.", "Rời trận", () -> {
+                    "Rời trận khi đang chơi sẽ bị xử thua và mất Elo.", "Rời trận", () -> {
                         vm.leave();
                         finish();
                     });
@@ -147,24 +213,40 @@ public class OnlineGameActivity extends BaseActivity {
         }
 
         renderPromotion(s);
+        renderDrawOffer(s);
+        renderRematchOffer(s);
         renderResult(s);
     }
 
-    private void renderGame(OnlineUiState s) {
+    private int shownWhite = -1;
+    private int shownBlack = -1;
+
+    private void renderPlayerBars(OnlineUiState s) {
         char my = s.myColor != null ? s.myColor : 'w';
         char opp = my == 'w' ? 'b' : 'w';
         boolean playing = s.status == OnlineStatus.PLAYING;
         int whiteAdv = GameWidgets.materialValue(s.blackLost) - GameWidgets.materialValue(s.whiteLost);
+        long now = SystemClock.elapsedRealtime();
+        Integer w = s.secondsLeft('w', now);
+        Integer b = s.secondsLeft('b', now);
+        shownWhite = w != null ? w : -1;
+        shownBlack = b != null ? b : -1;
+        barOpponent.bind(s.opponentName, opp == 'w' ? "(Trắng)" : "(Đen)",
+                opp == 'w' ? s.blackLost : s.whiteLost, s.secondsLeft(opp, now),
+                s.turn == opp && playing, false, opp == 'w' ? whiteAdv : -whiteAdv);
+        barMe.bind(s.myName, my == 'w' ? "(Trắng)" : "(Đen)",
+                my == 'w' ? s.blackLost : s.whiteLost, s.secondsLeft(my, now),
+                s.turn == my && playing, false, my == 'w' ? whiteAdv : -whiteAdv);
+    }
+
+    private void renderGame(OnlineUiState s) {
+        char my = s.myColor != null ? s.myColor : 'w';
+        boolean playing = s.status == OnlineStatus.PLAYING;
 
         if (moveAdapter.submit(s.moves) && !s.moves.isEmpty()) {
             movesView.smoothScrollToPosition(s.moves.size() - 1);
         }
-        barOpponent.bind(s.opponentName, opp == 'w' ? "(Trắng)" : "(Đen)",
-                opp == 'w' ? s.blackLost : s.whiteLost, null,
-                s.turn == opp && playing, false, opp == 'w' ? whiteAdv : -whiteAdv);
-        barMe.bind(s.myName, my == 'w' ? "(Trắng)" : "(Đen)",
-                my == 'w' ? s.blackLost : s.whiteLost, null,
-                s.turn == my && playing, false, my == 'w' ? whiteAdv : -whiteAdv);
+        renderPlayerBars(s);
 
         board.setColors(BoardColors.forTheme(settings.boardTheme));
         board.setBoard(s.board);
@@ -173,7 +255,7 @@ public class OnlineGameActivity extends BaseActivity {
         board.setHints(settings.highlightMoves ? s.hints : Collections.emptyList());
         board.setLastMove(s.lastMove);
         board.setShowCoordinates(settings.showCoordinates);
-        board.setInputEnabled(playing);
+        board.setInputEnabled(playing && !s.reconnecting);
 
         String text;
         if (s.message != null) text = s.message;
@@ -183,7 +265,60 @@ public class OnlineGameActivity extends BaseActivity {
         tvStatus.setText(text);
         tvStatus.setTextColor(s.turn == my ? AppColors.PRIMARY : AppColors.TEXT_SECONDARY);
 
-        btnNewGame.setVisibility(s.status == OnlineStatus.ENDED ? View.VISIBLE : View.GONE);
+        boolean ended = s.status == OnlineStatus.ENDED;
+        actionsEnded.setVisibility(ended ? View.VISIBLE : View.GONE);
+        btnRematch.setEnabled(ended && !s.opponentGone && !s.rematchPending);
+        btnRematch.setText(s.opponentGone ? "Đối thủ đã rời" : s.rematchPending ? "Đã mời..." : "Đấu lại");
+        actionsPlaying.setVisibility(playing && !s.reconnecting ? View.VISIBLE : View.GONE);
+        tvDrawLabel.setText(s.drawPending ? "Đã xin hoà" : "Xin hoà");
+    }
+
+    private void renderRematchOffer(OnlineUiState s) {
+        if (s.rematchOffered && rematchDialog == null) {
+            // đang mở hộp thoại kết quả thì đóng lại để hiện lời mời
+            if (resultDialog != null) {
+                resultDialog.dismiss();
+                resultDialog = null;
+                vm.resultDismissed = true;
+            }
+            rematchDialog = new MaterialAlertDialogBuilder(this)
+                    .setTitle(s.opponentName + " muốn đấu lại")
+                    .setMessage("Đánh thêm một ván nữa? Hai bên sẽ đổi màu quân.")
+                    .setCancelable(false)
+                    .setPositiveButton("Đấu lại", (d, w) -> {
+                        rematchDialog = null;
+                        vm.respondRematch(true);
+                    })
+                    .setNegativeButton("Từ chối", (d, w) -> {
+                        rematchDialog = null;
+                        vm.respondRematch(false);
+                    })
+                    .show();
+        } else if (!s.rematchOffered && rematchDialog != null) {
+            rematchDialog.dismiss();
+            rematchDialog = null;
+        }
+    }
+
+    private void renderDrawOffer(OnlineUiState s) {
+        if (s.drawOffered && drawDialog == null) {
+            drawDialog = new MaterialAlertDialogBuilder(this)
+                    .setTitle("Đối thủ xin hoà")
+                    .setMessage("Bạn có đồng ý hoà ván này không?")
+                    .setCancelable(false)
+                    .setPositiveButton("Đồng ý", (d, w) -> {
+                        drawDialog = null;
+                        vm.respondDraw(true);
+                    })
+                    .setNegativeButton("Từ chối", (d, w) -> {
+                        drawDialog = null;
+                        vm.respondDraw(false);
+                    })
+                    .show();
+        } else if (!s.drawOffered && drawDialog != null) {
+            drawDialog.dismiss();
+            drawDialog = null;
+        }
     }
 
     private void renderPromotion(OnlineUiState s) {
@@ -215,10 +350,18 @@ public class OnlineGameActivity extends BaseActivity {
             resultDialog.setMessage(message);
             return;
         }
-        resultDialog = GameWidgets.showGameOverDialog(this, s.resultTitle, message, "Ván mới",
+        // đối thủ còn trong phòng thì mời đấu lại, không thì tìm ván mới
+        boolean canRematch = !s.opponentGone;
+        resultDialog = GameWidgets.showGameOverDialog(this, s.resultTitle, message,
+                canRematch ? "Đấu lại" : "Ván mới",
                 () -> {
                     resultDialog = null;
-                    vm.playAgain();
+                    if (canRematch) {
+                        vm.resultDismissed = true;
+                        vm.offerRematch();
+                    } else {
+                        vm.playAgain();
+                    }
                 },
                 () -> {
                     resultDialog = null;
@@ -230,6 +373,9 @@ public class OnlineGameActivity extends BaseActivity {
     protected void onDestroy() {
         if (promotionDialog != null) promotionDialog.dismiss();
         if (resultDialog != null) resultDialog.dismiss();
+        if (drawDialog != null) drawDialog.dismiss();
+        if (rematchDialog != null) rematchDialog.dismiss();
+        clockHandler.removeCallbacks(clockTick);
         soundPlayer.release();
         super.onDestroy();
     }

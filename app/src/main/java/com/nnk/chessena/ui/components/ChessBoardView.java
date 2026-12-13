@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Bàn cờ vẽ bằng Canvas (tương tự drawBoard() trên &lt;canvas&gt; của bản web).
+ * Bàn cờ vẽ bằng Canvas.
  * flipped = true khi người chơi cầm quân Đen (Đen ở phía dưới).
  */
 public class ChessBoardView extends View {
@@ -39,7 +39,7 @@ public class ChessBoardView extends View {
         void onSquareClick(Square square);
     }
 
-    /** Ảnh quân cờ lấy từ public/images của bản web (wp.png, bk.png...). */
+    /** Ảnh quân cờ (wp.png, bk.png...). */
     private static final String[] PIECE_KEYS = {
             "wp", "wr", "wn", "wb", "wq", "wk",
             "bp", "br", "bn", "bb", "bq", "bk",

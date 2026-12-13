@@ -6,12 +6,14 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.nnk.chessena.ui.navigation.BaseActivity;
 import com.nnk.chessena.ui.screens.home.HomeFragment;
 import com.nnk.chessena.ui.screens.learn.LearnFragment;
 import com.nnk.chessena.ui.screens.profile.ProfileFragment;
+import com.nnk.chessena.ui.screens.profile.ProfileViewModel;
 import com.nnk.chessena.ui.screens.puzzle.PuzzleListFragment;
 import com.nnk.chessena.ui.screens.ranking.RankingFragment;
 
@@ -52,6 +54,13 @@ public class MainActivity extends BaseActivity {
                 }
             }
         });
+    }
+
+    /** Quay lại từ màn khác (vd. vừa chơi online xong): tải lại Elo + lịch sử đấu */
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        new ViewModelProvider(this).get(ProfileViewModel.class).refresh();
     }
 
     /** Chuyển sang tab [id] (dùng cho các lối tắt trên Trang chủ). */

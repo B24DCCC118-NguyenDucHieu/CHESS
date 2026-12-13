@@ -31,6 +31,8 @@ public class RankingFragment extends Fragment {
     private final RankingAdapter adapter = new RankingAdapter();
     private String myUsername = null;
     private RankingUiState state = RankingUiState.initial();
+    private RankingViewModel vm;
+    private boolean sessionSeen = false;
 
     private View panelLogin;
     private View panelLoading;
@@ -44,7 +46,7 @@ public class RankingFragment extends Fragment {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        RankingViewModel vm = new ViewModelProvider(this).get(RankingViewModel.class);
+        vm = new ViewModelProvider(this).get(RankingViewModel.class);
 
         panelLogin = view.findViewById(R.id.panel_login);
         panelLoading = view.findViewById(R.id.panel_loading);
@@ -58,13 +60,24 @@ public class RankingFragment extends Fragment {
         view.findViewById(R.id.btn_retry).setOnClickListener(v -> vm.load());
 
         ChessenaApp.from(requireContext()).getSession().getSession().observe(getViewLifecycleOwner(), (Session s) -> {
+            // vừa đăng nhập (không tính lần nhận phiên đầu tiên, lúc đó ViewModel đã tự tải)
+            boolean justLoggedIn = sessionSeen && myUsername == null && s.username != null;
+            sessionSeen = true;
             myUsername = s.username;
+            if (justLoggedIn) vm.load();
             render();
         });
         vm.getState().observe(getViewLifecycleOwner(), s -> {
             state = s;
             render();
         });
+    }
+
+    /** Mở lại tab Xếp hạng thì tải bảng mới (Elo có thể vừa thay đổi) */
+    @Override
+    public void onHiddenChanged(boolean hidden) {
+        super.onHiddenChanged(hidden);
+        if (!hidden && vm != null && myUsername != null) vm.load();
     }
 
     private void render() {
@@ -116,7 +129,7 @@ public class RankingFragment extends Fragment {
             }
             GameWidgets.bindAvatar(h.avatar, item.username);
             h.name.setText(item.username + (isMe ? " (bạn)" : ""));
-            h.elo.setText(String.valueOf(item.elo));
+            h.elo.setText(String.valueOf(Math.round(item.elo)));
         }
 
         @Override

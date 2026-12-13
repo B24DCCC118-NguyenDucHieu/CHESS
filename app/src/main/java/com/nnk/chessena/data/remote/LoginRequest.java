@@ -1,8 +1,7 @@
 package com.nnk.chessena.data.remote;
 
 /*
- * DTO khớp với Spring Boot backend của bản web
- * (xem chesswebsite/src/types.ts, MatchHistoryPage.tsx, EloRankingPage.tsx).
+ * DTO khớp với Spring Boot backend.
  */
 public class LoginRequest {
     public String username;

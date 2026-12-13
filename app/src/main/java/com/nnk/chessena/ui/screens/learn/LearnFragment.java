@@ -49,7 +49,7 @@ public class LearnFragment extends Fragment {
     };
 
     private static final String[][] RULES = {
-            {"Mục tiêu", "Trong Chessena, ván cờ kết thúc khi một bên ăn được Vua của đối phương (giữ nguyên luật của bản web). Khi Vua bị đe doạ, app sẽ báo \"Chiếu!\"."},
+            {"Mục tiêu", "Trong Chessena, ván cờ kết thúc khi một bên ăn được Vua của đối phương. Khi Vua bị đe doạ, app sẽ báo \"Chiếu!\"."},
             {"Nhập thành", "Bấm vào Vua rồi chọn ô cách 2 ô về phía Xe. Xe sẽ tự nhảy sang ô bên cạnh Vua."},
             {"Phong cấp", "Khi Tốt đi tới hàng cuối, chọn Hậu, Xe, Tượng hoặc Mã. Máy luôn chọn Hậu."},
             {"Thời gian", "Mỗi bên có đồng hồ riêng; hết giờ là thua."},

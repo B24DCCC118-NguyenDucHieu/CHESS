@@ -1,7 +1,7 @@
 package com.nnk.chessena.engine;
 
 /**
- * Bản web dùng SEARCH_DEPTH = 5; ở app chia thành nhiều mức độ khó.
+ * Các mức độ khó của AI.
  * depth = số nửa nước AI tính trước.
  */
 public enum Difficulty {
@@ -9,7 +9,7 @@ public enum Difficulty {
     MEDIUM("Trung bình", 2),
     HARD("Khó", 3),
     EXPERT("Chuyên gia", 4),
-    MASTER("Kiện tướng (như bản web)", 5);
+    MASTER("Kiện tướng", 5);
 
     public final String label;
     public final int depth;

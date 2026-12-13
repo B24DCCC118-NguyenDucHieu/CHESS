@@ -24,10 +24,19 @@ public class ProfileFragment extends Fragment {
         super(R.layout.fragment_profile);
     }
 
+    private ProfileViewModel vm;
+
+    /** Mở lại tab Hồ sơ thì tải lại Elo + lịch sử đấu */
+    @Override
+    public void onHiddenChanged(boolean hidden) {
+        super.onHiddenChanged(hidden);
+        if (!hidden && vm != null) vm.refresh();
+    }
+
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         // Dùng chung ViewModel với Trang chủ (gắn với MainActivity)
-        ProfileViewModel vm = new ViewModelProvider(requireActivity()).get(ProfileViewModel.class);
+        vm = new ViewModelProvider(requireActivity()).get(ProfileViewModel.class);
 
         View btnRefresh = view.findViewById(R.id.btn_refresh);
         btnRefresh.setOnClickListener(v -> vm.refresh());
@@ -64,7 +73,7 @@ public class ProfileFragment extends Fragment {
             bindOptional(tvEmail, s.user != null ? s.user.email : null);
             bindOptional(tvNationality, s.user != null && s.user.nationality != null
                     ? "Quốc tịch: " + s.user.nationality : null);
-            tvElo.setText(s.user != null && s.user.elo != null ? String.valueOf(s.user.elo) : "—");
+            tvElo.setText(s.user != null && s.user.elo != null ? String.valueOf(Math.round(s.user.elo)) : "—");
 
             bindStat(statWins, "Thắng", s.wins(), AppColors.PRIMARY);
             bindStat(statDraws, "Hoà", s.draws(), AppColors.TEXT_SECONDARY);

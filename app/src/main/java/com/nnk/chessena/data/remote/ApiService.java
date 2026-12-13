@@ -9,7 +9,7 @@ import retrofit2.http.GET;
 import retrofit2.http.POST;
 import retrofit2.http.Path;
 
-/** Các endpoint Spring Boot (cổng 8080) mà bản web đang gọi. */
+/** Các endpoint Spring Boot (cổng 8080). */
 public interface ApiService {
 
     @POST("api/auth/login")

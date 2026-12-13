@@ -129,7 +129,7 @@ public class GameViewModel extends ViewModel {
         sound.setValue(new Event<>(res.captured != null && !res.captured.equals(ChessEngine.EMPTY)));
 
         if (res.promotionPos != null && config.mode == GameMode.AI && mover != playerColor) {
-            engine.promote('q'); // AI luôn phong Hậu (giống applyMoveSilent bản web)
+            engine.promote('q'); // AI luôn phong Hậu
         }
         if (res.gameOver != null) stopClock();
         publish(null, Collections.emptyList(), new Move(from, to), false);
@@ -151,7 +151,7 @@ public class GameViewModel extends ViewModel {
         state.setValue(thinking);
 
         final int generation = aiGeneration;
-        // chờ một chút cho người chơi kịp thấy nước vừa đi (bản web dùng setTimeout 500ms)
+        // chờ một chút cho người chơi kịp thấy nước vừa đi
         handler.postDelayed(() -> {
             if (generation != aiGeneration) return;
             final ChessEngine snapshot = engine.copyForSearch();
