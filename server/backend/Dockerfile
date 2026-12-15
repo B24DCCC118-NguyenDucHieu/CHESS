@@ -11,4 +11,6 @@ WORKDIR /app
 COPY --from=build /src/target/*.jar app.jar
 # Cấu hình qua biến môi trường: DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET, INTERNAL_API_KEY, PORT
 EXPOSE 8080
+# Gói miễn phí chỉ có 512 MB RAM: giới hạn heap và số luồng để không bị tràn bộ nhớ
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1"
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

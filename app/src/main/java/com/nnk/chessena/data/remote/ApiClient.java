@@ -35,8 +35,9 @@ public final class ApiClient {
         OkHttpClient client = new OkHttpClient.Builder()
                 .addInterceptor(auth)
                 .addInterceptor(logging)
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
+                // server miễn phí (Render) đang ngủ cần tới ~1 phút để dậy
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(75, TimeUnit.SECONDS)
                 .build();
 
         return new Retrofit.Builder()

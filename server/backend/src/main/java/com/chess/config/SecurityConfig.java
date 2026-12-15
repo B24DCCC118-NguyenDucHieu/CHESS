@@ -28,7 +28,7 @@ public class SecurityConfig {
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // 🔹 sử dụng SessionCreationPolicy
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(jwtEntryPoint))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/health").permitAll()
                         // xác thực bằng khoá nội bộ trong MatchController
                         .requestMatchers(HttpMethod.POST, "/api/match/result").permitAll()
                         .anyRequest().authenticated()

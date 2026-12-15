@@ -47,6 +47,8 @@ public class OnlineGameClient {
         opts.auth = Collections.singletonMap("token", token);
         opts.reconnection = true;
         opts.forceNew = true;
+        // server miễn phí (Render) đang ngủ cần tới ~1 phút để dậy
+        opts.timeout = 75_000;
         Socket s;
         try {
             s = IO.socket(BuildConfig.SOCKET_URL, opts);

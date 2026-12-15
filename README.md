@@ -97,10 +97,38 @@ Bước chung: chép `server/.env.example` thành `server/.env` rồi điền `D
 
 Cả hai server tự đọc `server/.env`; biến môi trường có sẵn được ưu tiên hơn.
 
-**Deploy** (Render, Railway…): tạo 2 dịch vụ từ `server/backend/Dockerfile` và `server/socket/Dockerfile`,
-cùng một MySQL trên cloud. Khai báo biến môi trường như `.env.example`
-(socket server cần `BACKEND_URL` trỏ tới backend). Sau đó đặt `chessena.apiUrl`/`chessena.socketUrl`
-về địa chỉ HTTPS của 2 dịch vụ và build lại APK.
+### Deploy miễn phí (TiDB Cloud + Render)
+
+Không cần thẻ tín dụng. Database dùng **TiDB Cloud Starter** (tương thích MySQL, miễn phí ~5 GB),
+2 server chạy trên **Render** gói Free (file cấu hình: `render.yaml` ở gốc repo).
+
+**Bước 1 – Database (TiDB Cloud)**
+1. Đăng ký https://tidbcloud.com → tạo cluster **Starter** (vùng gần nhất, vd Singapore).
+2. Bấm **Connect** → chọn **Java / JDBC** → **Generate Password**. Ghi lại `HOST`, `USER` (dạng `xxxx.root`), `PASSWORD`.
+
+**Bước 2 – Server (Render)**
+1. Đăng ký https://render.com bằng tài khoản GitHub, cho phép truy cập repo này.
+2. **New → Blueprint** → chọn repo → Render đọc `render.yaml` và tạo 2 dịch vụ `chessena-backend`, `chessena-socket`.
+3. Điền các biến được hỏi:
+   - `DB_URL` = `jdbc:mysql://HOST:4000/chessdb?sslMode=VERIFY_IDENTITY&createDatabaseIfNotExist=true`
+   - `DB_USERNAME` = `USER`, `DB_PASSWORD` = `PASSWORD`
+   - `BACKEND_URL` = địa chỉ của `chessena-backend` (vd `https://chessena-backend.onrender.com`;
+     nếu chưa biết thì điền tạm, deploy xong vào dịch vụ socket → Environment sửa lại).
+   - `JWT_SECRET`, `INTERNAL_API_KEY` Render tự sinh, 2 server dùng chung.
+4. Đợi build xong (lần đầu ~5–10 phút). Mở `https://<backend>/api/health` thấy `{"status":"ok"}` là được.
+
+**Bước 3 – App**: thêm vào `local.properties` rồi build lại APK (`gradlew assembleRelease`):
+```properties
+chessena.apiUrl=https://chessena-backend.onrender.com/
+chessena.socketUrl=https://chessena-socket.onrender.com
+```
+
+**Giới hạn của gói miễn phí**
+- Server **ngủ sau 15 phút** không có ai dùng; lần đầu gọi lại mất khoảng 20–60 giây.
+  App tự đánh thức 2 server ngay khi mở, và chờ tối đa ~75 giây khi đăng nhập / ghép trận.
+  **Trước khi demo nên mở app sẵn 1–2 phút.**
+- Trong lúc có ván đang chơi, socket server tự giữ backend thức; lưu kết quả lỗi thì thử lại 3 lần.
+- Render Free có 750 giờ chạy/tháng cho cả tài khoản (server ngủ thì không tính giờ).
 
 > Lưu ý: `JWT_SECRET` của 2 server phải giống nhau, nếu không socket sẽ báo `Invalid token`.
 > API `POST /api/match/result` chỉ nhận yêu cầu từ socket server (header `X-Internal-Key`),

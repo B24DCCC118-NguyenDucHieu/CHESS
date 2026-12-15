@@ -11,6 +11,9 @@ const { ChessEngine } = require('./ChessEngine'); // JS file, CommonJS
 const app = express();
 const server = http.createServer(app);
 
+// Kiểm tra server còn sống (Render health check, app đánh thức server khi mở)
+app.get(['/', '/health'], (req, res) => res.json({ status: 'ok' }));
+
 const io = new Server(server, {
   cors: { origin: "http://localhost:3000", credentials: true },
   // phát hiện client mất mạng nhanh hơn (mặc định 25s + 20s)
@@ -105,19 +108,21 @@ function loadEnvFile(file) {
   }
 }
 
-/** POST JSON lên Spring Boot kèm khoá nội bộ; trả về body đã parse */
-function postToBackend(pathname, body) {
+/** Gọi Spring Boot (POST JSON kèm khoá nội bộ, hoặc GET khi body = null); trả về body đã parse */
+function callBackend(pathname, body, timeoutMs = 90000) {
   return new Promise((resolve, reject) => {
     const url = new URL(BACKEND_URL + pathname);
-    const data = JSON.stringify(body);
+    const data = body == null ? null : JSON.stringify(body);
+    const headers = { 'X-Internal-Key': INTERNAL_API_KEY };
+    if (data != null) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(data);
+    }
+    // timeout dài: server miễn phí đang ngủ có thể mất ~1 phút mới dậy
     const req = (url.protocol === 'https:' ? https : http).request(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(data),
-        'X-Internal-Key': INTERNAL_API_KEY
-      },
-      timeout: 10000
+      method: data == null ? 'GET' : 'POST',
+      headers,
+      timeout: timeoutMs
     }, (res) => {
       let text = '';
       res.on('data', chunk => (text += chunk));
@@ -128,24 +133,41 @@ function postToBackend(pathname, body) {
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', reject);
-    req.end(data);
+    req.end(data == null ? undefined : data);
   });
 }
 
-/** Lưu kết quả trận + cập nhật Elo (server làm, không tin kết quả do client gửi) */
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+/** Lưu kết quả trận + cập nhật Elo (server làm, không tin kết quả do client gửi); lỗi thì thử lại */
 async function saveMatchResult(white, black, result) {
-  try {
-    const saved = await postToBackend('/api/match/result', { whiteUsername: white, blackUsername: black, result });
-    return {
-      saved: true,
-      whiteEloBefore: saved.whiteEloBefore, whiteEloAfter: saved.whiteEloAfter,
-      blackEloBefore: saved.blackEloBefore, blackEloAfter: saved.blackEloAfter
-    };
-  } catch (err) {
-    console.error('Không lưu được kết quả trận:', err.message);
-    return { saved: false };
+  const body = { whiteUsername: white, blackUsername: black, result };
+  let lastErr;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const saved = await callBackend('/api/match/result', body);
+      return {
+        saved: true,
+        whiteEloBefore: saved.whiteEloBefore, whiteEloAfter: saved.whiteEloAfter,
+        blackEloBefore: saved.blackEloBefore, blackEloAfter: saved.blackEloAfter
+      };
+    } catch (err) {
+      lastErr = err;
+      // 4xx (sai khoá, sai tên...) thì thử lại cũng vô ích
+      if (/^HTTP 4/.test(err.message)) break;
+      if (attempt < 3) await sleep(5000 * attempt);
+    }
   }
+  console.error('Không lưu được kết quả trận:', lastErr && lastErr.message);
+  return { saved: false };
 }
+
+/** Giữ backend thức trong lúc có ván đang chơi (Render miễn phí cho server ngủ sau 15 phút không có request) */
+setInterval(() => {
+  if (Object.values(rooms).some(r => r.status === 'playing')) {
+    callBackend('/api/health', null, 60000).catch(() => {});
+  }
+}, 10 * 60 * 1000).unref();
 
 /**
  * Kết thúc ván: gửi game_over ngay, lưu kết quả lên Spring Boot rồi gửi match_result cho cả phòng.

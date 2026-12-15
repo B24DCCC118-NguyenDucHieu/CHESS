@@ -1,0 +1,54 @@
+# Render Blueprint: deploy 2 server (gói Free) từ repo này.
+# Render Dashboard → New → Blueprint → chọn repo → điền các biến đánh dấu sync: false.
+# Hướng dẫn chi tiết: README, mục "Deploy miễn phí".
+
+envVarGroups:
+  - name: chessena-secrets
+    envVars:
+      # Render tự sinh chuỗi ngẫu nhiên, 2 server dùng chung
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_API_KEY
+        generateValue: true
+
+services:
+  - type: web
+    name: chessena-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./server/backend/Dockerfile
+    dockerContext: ./server/backend
+    # chỉ deploy lại khi code server này thay đổi
+    buildFilter:
+      paths:
+        - server/backend/**
+    healthCheckPath: /api/health
+    envVars:
+      - fromGroup: chessena-secrets
+      # Chuỗi kết nối TiDB Cloud, dạng:
+      # jdbc:mysql://<HOST>:4000/chessdb?sslMode=VERIFY_IDENTITY&createDatabaseIfNotExist=true
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+
+  - type: web
+    name: chessena-socket
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./server/socket/Dockerfile
+    dockerContext: ./server/socket
+    # chỉ deploy lại khi code server này thay đổi
+    buildFilter:
+      paths:
+        - server/socket/**
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: chessena-secrets
+      # Địa chỉ HTTPS của chessena-backend, vd https://chessena-backend.onrender.com
+      - key: BACKEND_URL
+        sync: false
