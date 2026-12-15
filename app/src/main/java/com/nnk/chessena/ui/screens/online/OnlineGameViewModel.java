@@ -16,6 +16,7 @@ import com.nnk.chessena.data.local.SessionStore;
 import com.nnk.chessena.data.socket.OnlineEvent;
 import com.nnk.chessena.data.socket.OnlineGameClient;
 import com.nnk.chessena.engine.ChessEngine;
+import com.nnk.chessena.engine.MovedFlags;
 import com.nnk.chessena.engine.Move;
 import com.nnk.chessena.engine.MoveRecord;
 import com.nnk.chessena.engine.Square;
@@ -45,6 +46,15 @@ public class OnlineGameViewModel extends AndroidViewModel {
     private final Runnable rejoinTimeout = this::onRejoinTimeout;
     /** Người chơi đã đóng hộp thoại kết quả */
     public boolean resultDismissed = false;
+
+    // --- Giảm độ trễ: server ở xa nên mỗi lần hỏi-đáp mất ~0,25 giây ---
+    /** Vua/Xe đã từng rời ô gốc (để tự tính nước nhập thành trên máy) */
+    private MovedFlags movedSeen = new MovedFlags();
+    /** Số yêu cầu get_valid_moves chưa có trả lời; chỉ dùng trả lời của yêu cầu mới nhất */
+    private int pendingValidMoves = 0;
+    /** Trạng thái trước nước đi hiện sẵn (chờ server xác nhận), để hoàn tác nếu server từ chối */
+    private OnlineUiState beforeOptimistic;
+    private Move optimisticMove;
 
     public OnlineGameViewModel(@NonNull Application application) {
         super(application);
@@ -128,6 +138,7 @@ public class OnlineGameViewModel extends AndroidViewModel {
             resetGame(s);
             s.board = ev.board;
             s.turn = ev.turn;
+            trackMoved(s.board);
         } else if (e instanceof OnlineEvent.WaitingForOpponent) {
             s.status = OnlineStatus.WAITING;
         } else if (e instanceof OnlineEvent.BothPlayersJoined) {
@@ -138,18 +149,33 @@ public class OnlineGameViewModel extends AndroidViewModel {
             if (opp != null) s.opponentName = opp;
             setClock(s, ev.clock);
         } else if (e instanceof OnlineEvent.ValidMoves) {
-            if (s.selected == null) return;
+            pendingValidMoves = Math.max(0, pendingValidMoves - 1);
+            // bỏ qua trả lời cũ (đã chọn quân khác) – gợi ý đã được tính sẵn trên máy
+            if (s.selected == null || pendingValidMoves > 0) return;
             s.hints = ((OnlineEvent.ValidMoves) e).moves;
         } else if (e instanceof OnlineEvent.MoveBroadcast) {
             onMoveBroadcast(s, (OnlineEvent.MoveBroadcast) e);
         } else if (e instanceof OnlineEvent.PromotionRequired) {
             s.promotion = ((OnlineEvent.PromotionRequired) e).pos;
+            s.selected = null;
+            s.hints = Collections.emptyList();
         } else if (e instanceof OnlineEvent.PromotionDone) {
             OnlineEvent.PromotionDone ev = (OnlineEvent.PromotionDone) e;
             s.board = ev.board;
             s.turn = ev.turn;
             s.promotion = null;
+            trackMoved(s.board);
         } else if (e instanceof OnlineEvent.InvalidMove) {
+            if (beforeOptimistic != null) {
+                // server không chấp nhận nước đã hiện sẵn -> trả bàn cờ về như cũ
+                s.board = beforeOptimistic.board;
+                s.turn = beforeOptimistic.turn;
+                s.lastMove = beforeOptimistic.lastMove;
+                s.clockWhiteMs = beforeOptimistic.clockWhiteMs;
+                s.clockBlackMs = beforeOptimistic.clockBlackMs;
+                s.clockAt = beforeOptimistic.clockAt;
+                clearOptimistic();
+            }
             s.selected = null;
             s.hints = Collections.emptyList();
             s.message = ((OnlineEvent.InvalidMove) e).reason;
@@ -217,7 +243,12 @@ public class OnlineGameViewModel extends AndroidViewModel {
         String target = e.board[e.to.r][e.to.c];
         char mover = !target.isEmpty() ? target.charAt(0) : (e.turn == 'w' ? 'b' : 'w');
         String cap = (e.captured != null && !e.captured.equals(ChessEngine.EMPTY)) ? e.captured : null;
-        sound.setValue(new Event<>(cap != null));
+        boolean alreadyShown = optimisticMove != null
+                && optimisticMove.from.equals(e.from) && optimisticMove.to.equals(e.to);
+        clearOptimistic();
+        // nước của mình đã phát âm thanh lúc hiện sẵn
+        if (!alreadyShown) sound.setValue(new Event<>(cap != null));
+        trackMoved(e.board);
 
         s.board = e.board;
         s.turn = e.turn;
@@ -251,6 +282,13 @@ public class OnlineGameViewModel extends AndroidViewModel {
                 : winner.equals("black") ? Character.valueOf('b') : null;
         boolean iWon = winnerColor != null && winnerColor.equals(my);
         handler.removeCallbacks(rejoinTimeout);
+        if (beforeOptimistic != null) {
+            // ván kết thúc (vd hết giờ) trước khi server nhận nước vừa hiện sẵn -> trả bàn cờ về đúng như server
+            s.board = beforeOptimistic.board;
+            s.turn = beforeOptimistic.turn;
+            s.lastMove = beforeOptimistic.lastMove;
+            clearOptimistic();
+        }
         freezeClock(s);
         s.reconnecting = false;
         s.opponentAway = false;
@@ -284,6 +322,9 @@ public class OnlineGameViewModel extends AndroidViewModel {
 
     /** Xoá dữ liệu ván cũ trước khi bắt đầu ván mới (ghép trận hoặc đấu lại) */
     private void resetGame(OnlineUiState s) {
+        movedSeen = new MovedFlags();
+        pendingValidMoves = 0;
+        clearOptimistic();
         s.moves = Collections.emptyList();
         s.whiteLost = Collections.emptyList();
         s.blackLost = Collections.emptyList();
@@ -319,6 +360,7 @@ public class OnlineGameViewModel extends AndroidViewModel {
         s.whiteLost = e.whiteLost;
         s.blackLost = e.blackLost;
         s.lastMove = e.lastMove;
+        trackMoved(s.board);
         String opp = e.color == 'w' ? e.blackUsername : e.whiteUsername;
         if (opp != null) s.opponentName = opp;
         setClock(s, e.clock);
@@ -377,6 +419,57 @@ public class OnlineGameViewModel extends AndroidViewModel {
         }
     }
 
+    /** Nước đi hợp lệ của quân tại sq, tính trên máy */
+    private List<Square> localMoves(OnlineUiState s, Square sq) {
+        try {
+            ChessEngine engine = new ChessEngine();
+            engine.loadPosition(s.board, s.turn, movedSeen.copy());
+            return engine.legalMovesFrom(sq.r, sq.c);
+        } catch (RuntimeException ex) {
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * Hiện nước đi lên bàn cờ ngay, không chờ server (server vẫn kiểm tra, sai thì hoàn tác ở InvalidMove).
+     * Nước phong cấp vẫn chờ server hỏi chọn quân.
+     */
+    private void showMoveNow(OnlineUiState before, OnlineUiState next, Square from, Square to) {
+        String piece = before.board[from.r][from.c];
+        if (piece.endsWith("p") && (to.r == 0 || to.r == 7)) return;
+        ChessEngine engine = new ChessEngine();
+        engine.loadPosition(before.board, before.turn, movedSeen.copy());
+        String captured = before.board[to.r][to.c];
+        try {
+            engine.movePiece(from.r, from.c, to.r, to.c);
+        } catch (RuntimeException ex) {
+            return;
+        }
+        beforeOptimistic = before;
+        optimisticMove = new Move(from, to);
+        freezeClock(next);
+        next.board = ChessEngine.deepCopy(engine.getBoard());
+        next.turn = before.turn == 'w' ? 'b' : 'w';
+        next.lastMove = optimisticMove;
+        sound.setValue(new Event<>(!captured.equals(ChessEngine.EMPTY)));
+    }
+
+    private void clearOptimistic() {
+        beforeOptimistic = null;
+        optimisticMove = null;
+    }
+
+    /** Ghi nhận Vua/Xe đã rời ô gốc (dùng cho nhập thành) */
+    private void trackMoved(String[][] b) {
+        if (b == null) return;
+        if (!"wk".equals(b[7][4])) movedSeen.wk = true;
+        if (!"wr".equals(b[7][0])) movedSeen.wr1 = true;
+        if (!"wr".equals(b[7][7])) movedSeen.wr2 = true;
+        if (!"bk".equals(b[0][4])) movedSeen.bk = true;
+        if (!"br".equals(b[0][0])) movedSeen.br1 = true;
+        if (!"br".equals(b[0][7])) movedSeen.br2 = true;
+    }
+
     private void appendResultMessage(String text) {
         OnlineUiState s = current().copy();
         s.resultMessage = (s.resultMessage != null ? s.resultMessage : "") + text;
@@ -388,16 +481,20 @@ public class OnlineGameViewModel extends AndroidViewModel {
         Character my = s.myColor;
         if (my == null) return;
         if (s.status != OnlineStatus.PLAYING || s.turn != my || s.promotion != null) return;
+        if (s.reconnecting || beforeOptimistic != null) return;
         String piece = s.board[sq.r][sq.c];
         OnlineUiState next = s.copy();
         if (s.selected != null && s.hints.contains(sq)) {
             client.requestMove(s.selected, sq);
             next.selected = null;
             next.hints = Collections.emptyList();
+            showMoveNow(s, next, s.selected, sq);
         } else if (piece.length() == 2 && piece.charAt(0) == my) {
             next.selected = sq;
-            next.hints = Collections.emptyList();
+            // tô gợi ý ngay bằng engine trên máy (cùng luật với server), server trả lời sau sẽ ghi đè
+            next.hints = localMoves(s, sq);
             state.setValue(next);
+            pendingValidMoves++;
             client.requestValidMoves(sq);
             return;
         } else {
