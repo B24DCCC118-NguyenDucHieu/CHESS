@@ -153,7 +153,10 @@ public class OnlineGameClient {
                     o.optString("winnerCode", o.optString("winner", "DRAW")),
                     nullIfEmpty(o.optString("whiteUsername")),
                     nullIfEmpty(o.optString("blackUsername")),
-                    nullIfEmpty(o.optString("reason"))
+                    nullIfEmpty(o.optString("reason")),
+                    o.optBoolean("saved", false),
+                    eloPair(o, "whiteEloBefore", "whiteEloAfter"),
+                    eloPair(o, "blackEloBefore", "blackEloAfter")
             ));
         });
         s.on("opponentLeft", args -> emit(new OnlineEvent.OpponentLeft()));
@@ -311,6 +314,12 @@ public class OnlineGameClient {
     private static char turnOf(JSONObject o) {
         String t = o.optString("turn", "w");
         return t.isEmpty() ? 'w' : t.charAt(0);
+    }
+
+    /** [Elo trước, Elo sau] hoặc null nếu thiếu */
+    private static double[] eloPair(JSONObject o, String beforeKey, String afterKey) {
+        if (!o.has(beforeKey) || o.isNull(beforeKey) || !o.has(afterKey) || o.isNull(afterKey)) return null;
+        return new double[]{o.optDouble(beforeKey), o.optDouble(afterKey)};
     }
 
     private static String nullIfEmpty(String s) {

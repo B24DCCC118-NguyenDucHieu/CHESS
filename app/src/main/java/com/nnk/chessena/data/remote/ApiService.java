@@ -2,7 +2,6 @@ package com.nnk.chessena.data.remote;
 
 import java.util.List;
 
-import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
@@ -26,7 +25,4 @@ public interface ApiService {
 
     @GET("api/match/ranking")
     Call<List<RankingItem>> ranking();
-
-    @POST("api/match/result")
-    Call<ResponseBody> postResult(@Body MatchResultRequest body);
 }

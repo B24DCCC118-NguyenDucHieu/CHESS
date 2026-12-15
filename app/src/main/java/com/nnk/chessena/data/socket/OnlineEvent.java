@@ -149,12 +149,21 @@ public abstract class OnlineEvent {
         public final String whiteUsername;
         public final String blackUsername;
         public final String reason;
+        /** Server đã lưu kết quả + cập nhật Elo hay chưa */
+        public final boolean saved;
+        /** Elo trước/sau ván [trước, sau] của từng bên (null nếu server không gửi) */
+        public final double[] whiteElo;
+        public final double[] blackElo;
 
-        public MatchResult(String winnerCode, String whiteUsername, String blackUsername, String reason) {
+        public MatchResult(String winnerCode, String whiteUsername, String blackUsername, String reason,
+                           boolean saved, double[] whiteElo, double[] blackElo) {
             this.winnerCode = winnerCode;
             this.whiteUsername = whiteUsername;
             this.blackUsername = blackUsername;
             this.reason = reason;
+            this.saved = saved;
+            this.whiteElo = whiteElo;
+            this.blackElo = blackElo;
         }
     }
 

@@ -5,7 +5,6 @@ import com.nnk.chessena.data.remote.ApiService;
 import com.nnk.chessena.data.remote.LoginRequest;
 import com.nnk.chessena.data.remote.LoginResponse;
 import com.nnk.chessena.data.remote.MatchItem;
-import com.nnk.chessena.data.remote.MatchResultRequest;
 import com.nnk.chessena.data.remote.RankingItem;
 import com.nnk.chessena.data.remote.RegisterRequest;
 import com.nnk.chessena.data.remote.UserDto;
@@ -74,10 +73,6 @@ public class ChessRepository {
             sorted.sort((a, b) -> Double.compare(b.elo, a.elo));
             return sorted;
         }, cb);
-    }
-
-    public void postResult(String white, String black, String result, Callback<Void> cb) {
-        execute(api.postResult(new MatchResultRequest(white, black, result)), body -> null, cb);
     }
 
     public void logout() {

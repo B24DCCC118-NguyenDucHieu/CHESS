@@ -47,26 +47,64 @@ Kiến trúc **MVVM**: Activity/Fragment (XML) → ViewModel (LiveData) → Repo
 
 1. Mở thư mục này bằng **Android Studio** (bản Ladybug 2024.2 trở lên) → đợi Gradle sync
    (Gradle JDK chọn JDK 17: Settings → Build Tools → Gradle → Gradle JDK).
-2. Chạy backend:
-   - MySQL: tạo database trống một lần: `CREATE DATABASE chessdb;` (bảng do Hibernate tự tạo)
-   - Spring Boot: `cd chess-backend && mvn spring-boot:run` (cổng 8080).
-     Nếu chạy file jar thì phải build lại trước (`mvn -DskipTests package`), jar cũ trong `target/`
-     thiếu API lịch sử đấu / xếp hạng nên mọi API trừ đăng nhập đều trả 403.
-   - Socket server: `cd chess-online-server && npm install && node server.js` (cổng 3001).
-     Đổi thời gian mỗi bên bằng biến môi trường `TIME_CONTROL_MS` (mặc định 600000 = 10 phút),
-     thời gian chờ người mất mạng vào lại bằng `RECONNECT_GRACE_MS` (mặc định 30000 = 30 giây).
-3. Địa chỉ server nằm trong `app/build.gradle.kts`:
-   ```
-   buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
-   buildConfigField("String", "SOCKET_URL", "\"http://10.0.2.2:3001\"")
-   ```
-   - **Emulator**: giữ nguyên `10.0.2.2` (= localhost của máy tính).
-   - **Điện thoại thật** (cùng Wi-Fi với máy tính): đổi thành IP LAN của máy tính, ví dụ `192.168.1.10`,
-     và mở cổng 8080/3001 trên firewall. Khi demo cho thầy nên deploy server lên Render/Railway/VPS.
-4. Chế độ **Đấu máy, 2 người, Câu đố, Học cờ** chạy offline, không cần server.
+2. Chạy server (thư mục `server/`, xem mục dưới).
+3. Chế độ **Đấu máy, 2 người, Câu đố, Học cờ** chạy offline, không cần server.
 
-> Lưu ý: JWT_SECRET của socket server phải giống secret mà Spring Boot dùng để ký token,
-> nếu không socket sẽ báo `Invalid token`.
+### Địa chỉ server
+
+Mặc định app gọi `10.0.2.2` (= localhost của máy tính khi chạy trên **emulator**).
+Muốn đổi thì thêm vào `local.properties` (file này không commit), rồi build lại:
+
+```properties
+# Điện thoại thật cùng Wi-Fi với máy tính: dùng IP LAN của máy tính
+chessena.apiUrl=http://192.168.1.10:8080/
+chessena.socketUrl=http://192.168.1.10:3001
+# Hoặc server đã deploy
+# chessena.apiUrl=https://chessena-backend.onrender.com/
+# chessena.socketUrl=https://chessena-socket.onrender.com
+```
+
+Dùng IP LAN thì phải mở cổng 8080 và 3001 trên Windows Firewall.
+
+### Xuất APK cài lên điện thoại thật
+
+1. Chép `keystore.properties.example` thành `keystore.properties`, tạo keystore theo lệnh trong file
+   (keystore và mật khẩu **không commit**; mất keystore thì không cập nhật được app đã cài).
+2. `gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk` (đã ký, đã thu gọn code, ~2 MB).
+3. Gửi file APK sang điện thoại và cài (cho phép "Cài ứng dụng không rõ nguồn gốc").
+
+## Server
+
+```
+server/
+├── backend/   Spring Boot (cổng 8080): đăng nhập/đăng ký (JWT), lịch sử đấu, xếp hạng, lưu kết quả + Elo
+├── socket/    Socket.IO (cổng 3001): ghép trận, kiểm tra nước đi, đồng hồ, lưu kết quả qua backend
+├── .env.example        mẫu cấu hình bí mật
+└── docker-compose.yml  chạy MySQL + backend + socket bằng một lệnh
+```
+
+Bước chung: chép `server/.env.example` thành `server/.env` rồi điền `DB_PASSWORD`, `JWT_SECRET`,
+`INTERNAL_API_KEY` (chuỗi ngẫu nhiên dài). File `.env` **không commit**.
+
+**Cách 1 – Docker** (đơn giản nhất): `cd server && docker compose up --build`.
+
+**Cách 2 – chạy tay** (cần JDK 17, Maven, Node 16+, MySQL 8):
+- MySQL: tạo database trống một lần: `CREATE DATABASE chessdb;` (bảng do Hibernate tự tạo).
+- Backend: `cd server/backend && mvn spring-boot:run`.
+- Socket: `cd server/socket && npm install && npm start`.
+  Đổi thời gian mỗi bên bằng `TIME_CONTROL_MS` (mặc định 600000 = 10 phút),
+  thời gian chờ người mất mạng vào lại bằng `RECONNECT_GRACE_MS` (mặc định 30000 = 30 giây).
+
+Cả hai server tự đọc `server/.env`; biến môi trường có sẵn được ưu tiên hơn.
+
+**Deploy** (Render, Railway…): tạo 2 dịch vụ từ `server/backend/Dockerfile` và `server/socket/Dockerfile`,
+cùng một MySQL trên cloud. Khai báo biến môi trường như `.env.example`
+(socket server cần `BACKEND_URL` trỏ tới backend). Sau đó đặt `chessena.apiUrl`/`chessena.socketUrl`
+về địa chỉ HTTPS của 2 dịch vụ và build lại APK.
+
+> Lưu ý: `JWT_SECRET` của 2 server phải giống nhau, nếu không socket sẽ báo `Invalid token`.
+> API `POST /api/match/result` chỉ nhận yêu cầu từ socket server (header `X-Internal-Key`),
+> app không tự gửi kết quả nên người chơi không thể gửi kết quả giả.
 
 ## Ghi chú kỹ thuật (cần biết khi bảo vệ)
 
@@ -74,8 +112,8 @@ Kiến trúc **MVVM**: Activity/Fragment (XML) → ViewModel (LiveData) → Repo
   App có cảnh báo "Chiếu!" khi Vua bị đe doạ (chỉ là hiển thị, không đổi luật).
 - `canCastle` kiểm tra việc Vua và Xe thật sự còn ở ô gốc (tránh lỗi nhập thành khi Xe đã bị ăn).
 - Ký hiệu nước đi: `Nxe5`, `exd5`, `O-O`, `a8=Q`.
-- Chỉ người cầm Trắng gửi `POST /api/match/result` để Elo không bị cập nhật 2 lần;
-  riêng khi đối thủ rời trận thì người còn lại gửi.
+- Socket server tự lưu kết quả và cập nhật Elo khi ván kết thúc (kể cả khi người chơi thoát giữa ván),
+  rồi gửi `match_result` kèm `saved` và Elo trước/sau cho app hiển thị.
 - Giao thức socket server:
   - `bothPlayersJoined` gửi kèm tên 2 người chơi và đồng hồ; `move_broadcast` gửi kèm đồng hồ.
   - Event: `resign`, `offer_draw` → `draw_offered`, `respond_draw` → `draw_declined`,

@@ -12,3 +12,10 @@ local.properties
 .kotlin
 *.jks
 *.keystore
+
+# Server
+server/.env
+server/backend/target/
+server/socket/node_modules/
+keystore.properties
+/keystore/

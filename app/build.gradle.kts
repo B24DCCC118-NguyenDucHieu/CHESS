@@ -1,6 +1,22 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
+
+fun loadProps(file: File): Properties = Properties().apply {
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+// Địa chỉ server và thông tin ký app đọc từ file không commit lên git:
+//  - local.properties   : chessena.apiUrl, chessena.socketUrl
+//  - keystore.properties: storeFile, storePassword, keyAlias, keyPassword (xem keystore.properties.example)
+val localProps = loadProps(rootProject.file("local.properties"))
+val keystoreProps = loadProps(rootProject.file("keystore.properties"))
+
+// Mặc định 10.0.2.2 = localhost của máy tính khi chạy trên emulator
+val apiUrl = localProps.getProperty("chessena.apiUrl", "http://10.0.2.2:8080/").let { if (it.endsWith("/")) it else "$it/" }
+val socketUrl = localProps.getProperty("chessena.socketUrl", "http://10.0.2.2:3001")
 
 android {
     namespace = "com.nnk.chessena"
@@ -13,17 +29,28 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // ĐỊA CHỈ SERVER:
-        //  - Emulator: 10.0.2.2 trỏ về localhost của máy tính
-        //  - Điện thoại thật: đổi thành IP LAN của máy tính (vd 192.168.1.10) hoặc domain đã deploy
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
-        buildConfigField("String", "SOCKET_URL", "\"http://10.0.2.2:3001\"")
+        // ĐỊA CHỈ SERVER: đổi trong local.properties (xem README), không sửa ở đây
+        buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
+        buildConfigField("String", "SOCKET_URL", "\"$socketUrl\"")
+    }
+
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {

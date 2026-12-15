@@ -11,7 +11,6 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.nnk.chessena.ChessenaApp;
-import com.nnk.chessena.data.ChessRepository;
 import com.nnk.chessena.data.local.Session;
 import com.nnk.chessena.data.local.SessionStore;
 import com.nnk.chessena.data.socket.OnlineEvent;
@@ -34,7 +33,6 @@ public class OnlineGameViewModel extends AndroidViewModel {
 
     private final OnlineGameClient client;
     private final SessionStore session;
-    private final ChessRepository repository;
 
     private final MutableLiveData<OnlineUiState> state = new MutableLiveData<>(new OnlineUiState());
     private final MutableLiveData<Event<Boolean>> sound = new MutableLiveData<>();
@@ -53,7 +51,6 @@ public class OnlineGameViewModel extends AndroidViewModel {
         ChessenaApp app = (ChessenaApp) application;
         client = app.newOnlineClient();
         session = app.getSession();
-        repository = app.getRepository();
         client.setListener(this::onEvent);
         start();
     }
@@ -364,25 +361,19 @@ public class OnlineGameViewModel extends AndroidViewModel {
         Character my = s.myColor;
         String opp = (my != null && my == 'w') ? e.blackUsername : e.whiteUsername;
         if (opp != null) s.opponentName = opp;
-        // Để Elo không bị cập nhật 2 lần: chỉ người cầm Trắng gửi kết quả; riêng khi đối thủ rời trận thì người còn lại gửi
-        // (vì có thể chính bên Trắng đã thoát).
-        boolean iPost = my != null && (my == 'w' || "abandon".equals(e.reason));
-        if (iPost && e.whiteUsername != null && e.blackUsername != null) {
-            state.setValue(s);
-            repository.postResult(e.whiteUsername, e.blackUsername, e.winnerCode, new ChessRepository.Callback<Void>() {
-                @Override
-                public void onSuccess(Void data) {
-                    appendResultMessage("\nĐã lưu kết quả & cập nhật Elo");
-                }
-
-                @Override
-                public void onError(String message) {
-                    appendResultMessage("\nKhông lưu được kết quả: " + message);
-                }
-            });
+        state.setValue(s);
+        // Server tự lưu kết quả + cập nhật Elo, app chỉ hiển thị
+        if (!e.saved) {
+            appendResultMessage("\nServer chưa lưu được kết quả ván này");
+            return;
+        }
+        double[] elo = my == null ? null : (my == 'w' ? e.whiteElo : e.blackElo);
+        if (elo != null) {
+            // tính giống màn Lịch sử đấu: làm tròn Elo trước/sau rồi lấy hiệu
+            long delta = Math.round(elo[1]) - Math.round(elo[0]);
+            appendResultMessage("\nĐã lưu kết quả · Elo " + (delta >= 0 ? "+" : "") + delta);
         } else {
-            state.setValue(s);
-            appendResultMessage("\nKết quả đã được lưu vào lịch sử");
+            appendResultMessage("\nĐã lưu kết quả & cập nhật Elo");
         }
     }
 
