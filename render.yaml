@@ -16,7 +16,7 @@ services:
     name: chessena-backend
     runtime: docker
     plan: free
-    region: singapore
+    region: virginia
     dockerfilePath: ./server/backend/Dockerfile
     dockerContext: ./server/backend
     # chỉ deploy lại khi code server này thay đổi
@@ -39,7 +39,7 @@ services:
     name: chessena-socket
     runtime: docker
     plan: free
-    region: singapore
+    region: virginia
     dockerfilePath: ./server/socket/Dockerfile
     dockerContext: ./server/socket
     # chỉ deploy lại khi code server này thay đổi

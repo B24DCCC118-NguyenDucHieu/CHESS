@@ -103,7 +103,7 @@ Không cần thẻ tín dụng. Database dùng **TiDB Cloud Starter** (tương t
 2 server chạy trên **Render** gói Free (file cấu hình: `render.yaml` ở gốc repo).
 
 **Bước 1 – Database (TiDB Cloud)**
-1. Đăng ký https://tidbcloud.com → tạo cluster **Starter** (vùng gần nhất, vd Singapore).
+1. Đăng ký https://tidbcloud.com → tạo cluster **Starter** (Render trong render.yaml đặt ở virginia = us-east-1, nên chọn AWS us-east-1 cho cùng vùng).
 2. Bấm **Connect** → chọn **Java / JDBC** → **Generate Password**. Ghi lại `HOST`, `USER` (dạng `xxxx.root`), `PASSWORD`.
 
 **Bước 2 – Server (Render)**
