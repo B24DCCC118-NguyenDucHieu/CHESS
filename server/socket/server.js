@@ -171,7 +171,8 @@ setInterval(() => {
 
 /**
  * Kết thúc ván: gửi game_over ngay, lưu kết quả lên Spring Boot rồi gửi match_result cho cả phòng.
- * winnerColor: 'w' | 'b' | null (hoà); reason: king | resign | timeout | abandon | draw
+ * winnerColor: 'w' | 'b' | null (hoà)
+ * reason: checkmate | resign | timeout | abandon | draw (thoả thuận) | stalemate | insufficient | fifty | repetition
  */
 function endGame(room, winnerColor, reason) {
   if (room.status === 'ended') return;
@@ -285,6 +286,12 @@ function resume(socket, room) {
     blackLost: room.engine.blackLost,
     lastMove: room.lastMove
   });
+  // mất mạng đúng lúc đang chọn quân phong cấp -> hỏi lại
+  if (room.engine.pendingPromotion && room.engine.promotionColor === player.color) {
+    socket.emit('promotion_required', {
+      pos: room.engine.pendingPromotion, color: player.color, board: room.engine.getBoard()
+    });
+  }
   socket.to(room.id).emit('opponent_reconnected');
 }
 
@@ -387,7 +394,9 @@ io.on('connection', (socket) => {
     }
 
     if (result.gameOver) {
-      endGame(room, result.gameOver.winner?.toLowerCase() === 'white' ? 'w' : 'b', 'king');
+      // checkmate (có người thắng) hoặc hoà: stalemate | insufficient | fifty | repetition
+      const w = result.gameOver.winner;
+      endGame(room, w === 'White' ? 'w' : w === 'Black' ? 'b' : null, result.gameOver.reason);
     } else {
       scheduleTimeout(room);
     }
@@ -398,12 +407,21 @@ io.on('connection', (socket) => {
     const room = rooms[roomId];
     if (!room) return socket.emit('error', { message: 'Not in room' });
 
+    // chỉ người vừa đưa Tốt tới hàng cuối mới được chọn quân
+    if (room.status !== 'playing' || room.engine.promotionColor !== socket.data.color) {
+      return socket.emit('error', { message: 'Promotion failed' });
+    }
+    const promoPos = room.engine.pendingPromotion;
     const ok = room.engine.promote(piece);
     if (!ok) return socket.emit('error', { message: 'Promotion failed' });
 
     io.to(roomId).emit('promotion_done', {
-      pos, piece, board: room.engine.getBoard(), turn: room.engine.getTurn()
+      pos: promoPos, piece, board: room.engine.getBoard(), turn: room.engine.getTurn()
     });
+
+    // phong cấp xong mới biết có chiếu hết / pat / hoà hay không
+    const over = room.engine.gameOver;
+    if (over) endGame(room, over.winner === 'White' ? 'w' : over.winner === 'Black' ? 'b' : null, over.reason);
   });
 
   // Đầu hàng

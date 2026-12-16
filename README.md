@@ -7,7 +7,7 @@ App cờ vua Android phong cách chess.com: chơi với máy, hai người, tr�
 | Màn hình | Chức năng |
 |---|---|
 | Trang chủ | Lối tắt chơi online / đấu máy / 2 người / câu đố / học, hiển thị Elo, thống kê |
-| Đấu với máy | 5 mức độ (độ sâu 1–5), chọn màu quân, đồng hồ, gợi ý nước, lật bàn, đầu hàng, phong cấp |
+| Đấu với máy | 5 mức độ (độ sâu 1–5), chọn màu quân, đồng hồ, gợi ý nước, lật bàn, đầu hàng, phong cấp, chiếu hết / pat / hoà |
 | Hai người chơi | Chơi chung một máy, có đồng hồ |
 | Chơi trực tuyến | Ghép trận, hiện tên đối thủ, đồng hồ 10 phút/bên (server tính giờ), xin hoà, đầu hàng, đấu lại (đổi màu), mất mạng được vào lại ván trong 30 giây, rời trận bị xử thua, lưu kết quả + cập nhật Elo |
 | Đăng nhập / Đăng ký | JWT lưu bằng SharedPreferences, kiểm tra dữ liệu nhập |
@@ -22,7 +22,7 @@ App cờ vua Android phong cách chess.com: chơi với máy, hai người, tr�
 ```
 app/src/main/java/com/nnk/chessena/
 ├── engine/              ← LOGIC CỜ
-│   ├── ChessEngine.java getMoves, canCastle, movePiece, promote, toChessNotation
+│   ├── ChessEngine.java getMoves (nước hợp lệ), isSquareAttacked, canCastle, movePiece, promote, luật hoà
 │   ├── ChessAI.java     evaluateBoard (giá trị quân + PST + độ cơ động), negamax alpha-beta
 │   └── Square, Move, MoveResult, GameOver, Difficulty...
 ├── data/
@@ -136,10 +136,14 @@ chessena.socketUrl=https://chessena-socket.onrender.com
 
 ## Ghi chú kỹ thuật (cần biết khi bảo vệ)
 
-- Luật: **ăn được Vua là thắng** (chưa có chiếu hết, hết nước đi, bắt tốt qua đường).
-  App có cảnh báo "Chiếu!" khi Vua bị đe doạ (chỉ là hiển thị, không đổi luật).
-- `canCastle` kiểm tra việc Vua và Xe thật sự còn ở ô gốc (tránh lỗi nhập thành khi Xe đã bị ăn).
-- Ký hiệu nước đi: `Nxe5`, `exd5`, `O-O`, `a8=Q`.
+- Luật: **cờ vua chuẩn (FIDE)** cho mọi chế độ (đấu máy, 2 người, câu đố, online):
+  nước đi phải hợp lệ (không để Vua bị chiếu), chiếu hết = thắng, pat = hoà,
+  bắt Tốt qua đường, nhập thành (Vua không bị chiếu, không đi qua / vào ô bị tấn công),
+  hoà do không đủ quân, luật 50 nước, lặp lại thế cờ 3 lần.
+  Online do server quyết định: `server/socket/ChessEngine.js` là bản port cùng luật với `engine/ChessEngine.java`
+  (test: `cd server/socket && npm test`, gồm cả perft), nên sửa luật thì phải sửa cả hai.
+- `canCastle` kiểm tra Vua và Xe còn ở ô gốc, chưa di chuyển, đường trống và không ô nào bị tấn công.
+- Ký hiệu nước đi: `Nxe5`, `Nbd7` (phân biệt), `exd5`, `O-O`, `a8=Q`, thêm `+` khi chiếu và `#` khi chiếu hết.
 - Socket server tự lưu kết quả và cập nhật Elo khi ván kết thúc (kể cả khi người chơi thoát giữa ván),
   rồi gửi `match_result` kèm `saved` và Elo trước/sau cho app hiển thị.
 - Giao thức socket server:
@@ -157,7 +161,7 @@ chessena.socketUrl=https://chessena-socket.onrender.com
 
 | Thành viên | Module app | Việc tiếp theo nên làm |
 |---|---|---|
-| A | `engine/`, `ui/screens/play/`, `ChessBoardView` | Thêm chiếu hết / hết nước đi / bắt tốt qua đường, hoàn tác nước đi |
+| A | `engine/`, `ui/screens/play/`, `ChessBoardView` | Hoàn tác nước đi, xin hoà, lưu / xem lại ván (PGN) |
 | B | `data/socket/`, `ui/screens/online/` | Thách đấu bạn bè theo tên, chọn thời gian ván, xem người khác đấu |
 | C | `data/remote/`, `auth/`, `profile/`, `ranking/` | Sửa hồ sơ, ảnh đại diện, xem lại ván đấu (cần lưu PGN ở backend) |
 | D | `puzzle/`, `learn/`, `settings/`, `home/` | Nạp thêm câu đố (Room DB), bạn bè + thách đấu, thông báo |

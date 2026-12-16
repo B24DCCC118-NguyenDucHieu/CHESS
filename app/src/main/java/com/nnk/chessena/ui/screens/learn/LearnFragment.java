@@ -40,16 +40,17 @@ public class LearnFragment extends Fragment {
     }
 
     private static final Lesson[] LESSONS = {
-            new Lesson('k', "Vua", "Đi 1 ô theo mọi hướng. Có thể nhập thành nếu Vua và Xe chưa di chuyển và giữa chúng không có quân nào. Để Vua bị ăn là thua!"),
+            new Lesson('k', "Vua", "Đi 1 ô theo mọi hướng. Có thể nhập thành nếu Vua và Xe chưa di chuyển, giữa chúng không có quân nào và Vua không bị chiếu hay đi qua ô bị tấn công. Vua không bao giờ được đi vào ô bị tấn công."),
             new Lesson('q', "Hậu", "Quân mạnh nhất: đi bao nhiêu ô cũng được theo hàng ngang, dọc và đường chéo."),
             new Lesson('r', "Xe", "Đi thẳng theo hàng ngang hoặc hàng dọc, không giới hạn số ô."),
             new Lesson('b', "Tượng", "Đi chéo không giới hạn số ô, luôn ở trên ô cùng màu."),
             new Lesson('n', "Mã", "Đi hình chữ L (2 ô + 1 ô) và là quân duy nhất nhảy qua được quân khác."),
-            new Lesson('p', "Tốt", "Đi thẳng 1 ô (nước đầu được đi 2 ô), ăn chéo 1 ô. Lên tới hàng cuối thì được phong cấp."),
+            new Lesson('p', "Tốt", "Đi thẳng 1 ô (nước đầu được đi 2 ô), ăn chéo 1 ô. Ăn được Tốt vừa đi 2 ô ngay nước kế tiếp (bắt qua đường). Lên tới hàng cuối thì được phong cấp."),
     };
 
     private static final String[][] RULES = {
-            {"Mục tiêu", "Trong Chessena, ván cờ kết thúc khi một bên ăn được Vua của đối phương. Khi Vua bị đe doạ, app sẽ báo \"Chiếu!\"."},
+            {"Mục tiêu", "Chiếu hết Vua đối phương: Vua bị tấn công (\"Chiếu!\") mà không còn nước nào thoát. Không được đi nước để Vua của mình bị chiếu."},
+            {"Hoà cờ", "Hết nước đi mà Vua không bị chiếu (pat), không đủ quân để chiếu hết, 50 nước không ăn quân hay đi Tốt, hoặc lặp lại một thế cờ 3 lần."},
             {"Nhập thành", "Bấm vào Vua rồi chọn ô cách 2 ô về phía Xe. Xe sẽ tự nhảy sang ô bên cạnh Vua."},
             {"Phong cấp", "Khi Tốt đi tới hàng cuối, chọn Hậu, Xe, Tượng hoặc Mã. Máy luôn chọn Hậu."},
             {"Thời gian", "Mỗi bên có đồng hồ riêng; hết giờ là thua."},

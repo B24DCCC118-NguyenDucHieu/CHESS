@@ -131,13 +131,14 @@ public class GameViewModel extends ViewModel {
         if (res.promotionPos != null && config.mode == GameMode.AI && mover != playerColor) {
             engine.promote('q'); // AI luôn phong Hậu
         }
-        if (res.gameOver != null) stopClock();
+        if (engine.getGameOver() != null) stopClock();
         publish(null, Collections.emptyList(), new Move(from, to), false);
         if (engine.getPendingPromotion() == null) maybeAiMove();
     }
 
     public void onPromote(char piece) {
         if (engine.promote(piece)) {
+            if (engine.getGameOver() != null) stopClock(); // phong cấp có thể gây chiếu hết / pat
             publish(null, Collections.emptyList(), current().lastMove, null);
             maybeAiMove();
         }

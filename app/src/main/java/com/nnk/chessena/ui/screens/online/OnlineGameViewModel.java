@@ -315,8 +315,20 @@ public class OnlineGameViewModel extends AndroidViewModel {
             case "draw":
                 s.resultMessage = "Hai bên đồng ý hoà";
                 break;
-            default:
-                s.resultMessage = (winnerColor != null && winnerColor == 'w' ? "Trắng" : "Đen") + " đã ăn được Vua";
+            case "stalemate":
+                s.resultMessage = "Hoà do hết nước đi (pat)";
+                break;
+            case "insufficient":
+                s.resultMessage = "Hoà do không đủ quân để chiếu hết";
+                break;
+            case "fifty":
+                s.resultMessage = "Hoà theo luật 50 nước";
+                break;
+            case "repetition":
+                s.resultMessage = "Hoà do lặp lại thế cờ 3 lần";
+                break;
+            default: // "checkmate"
+                s.resultMessage = "Chiếu hết!";
         }
     }
 
@@ -419,11 +431,19 @@ public class OnlineGameViewModel extends AndroidViewModel {
         }
     }
 
+    /** Nước cuối là Tốt đối phương đi 2 ô -> ô nó bước qua (bắt qua đường được), ngược lại null */
+    private static Square enPassantTarget(String[][] board, char turn, Move last) {
+        if (last == null || last.from.c != last.to.c || Math.abs(last.from.r - last.to.r) != 2) return null;
+        String p = board[last.to.r][last.to.c];
+        if (p.length() < 2 || p.charAt(1) != 'p' || p.charAt(0) == turn) return null;
+        return new Square((last.from.r + last.to.r) / 2, last.from.c);
+    }
+
     /** Nước đi hợp lệ của quân tại sq, tính trên máy */
     private List<Square> localMoves(OnlineUiState s, Square sq) {
         try {
             ChessEngine engine = new ChessEngine();
-            engine.loadPosition(s.board, s.turn, movedSeen.copy());
+            engine.loadPosition(s.board, s.turn, movedSeen.copy(), enPassantTarget(s.board, s.turn, s.lastMove));
             return engine.legalMovesFrom(sq.r, sq.c);
         } catch (RuntimeException ex) {
             return Collections.emptyList();
@@ -438,10 +458,11 @@ public class OnlineGameViewModel extends AndroidViewModel {
         String piece = before.board[from.r][from.c];
         if (piece.endsWith("p") && (to.r == 0 || to.r == 7)) return;
         ChessEngine engine = new ChessEngine();
-        engine.loadPosition(before.board, before.turn, movedSeen.copy());
+        engine.loadPosition(before.board, before.turn, movedSeen.copy(), enPassantTarget(before.board, before.turn, before.lastMove));
         String captured = before.board[to.r][to.c];
         try {
-            engine.movePiece(from.r, from.c, to.r, to.c);
+            // engine trên máy không chấp nhận -> không hiện trước, chờ server trả lời
+            if (!engine.movePiece(from.r, from.c, to.r, to.c).valid) return;
         } catch (RuntimeException ex) {
             return;
         }

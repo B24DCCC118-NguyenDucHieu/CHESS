@@ -181,7 +181,8 @@ public class GameActivity extends BaseActivity {
         }
         if (vm.gameOverDismissed || gameOverDialog != null) return;
         String title;
-        if (!isAi) title = over.winner == 'w' ? "Trắng thắng" : "Đen thắng";
+        if (over.isDraw()) title = "Hoà";
+        else if (!isAi) title = over.winner == 'w' ? "Trắng thắng" : "Đen thắng";
         else if (over.winner == s.playerColor) title = "Bạn thắng!";
         else title = "Bạn thua";
         gameOverDialog = GameWidgets.showGameOverDialog(this, title,
