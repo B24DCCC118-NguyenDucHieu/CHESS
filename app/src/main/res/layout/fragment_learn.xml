@@ -28,7 +28,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Học cờ"
+                android:text="@string/learn_title"
                 android:textAppearance="@style/TextAppearance.Chessena.Headline" />
         </LinearLayout>
 
@@ -68,7 +68,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Luật chơi trong app"
+                android:text="@string/learn_rules_title"
                 android:textAppearance="@style/TextAppearance.Chessena.TitleLarge" />
 
             <LinearLayout

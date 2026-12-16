@@ -1,6 +1,8 @@
 package com.chess.service;
 
 import com.chess.dto.MatchResultRequest;
+import com.chess.exception.ApiException;
+import org.springframework.http.HttpStatus;
 import com.chess.model.MatchHistory;
 import com.chess.model.User;
 import com.chess.repository.MatchHistoryRepository;
@@ -36,9 +38,9 @@ public class MatchService {
         if (white == null || black == null) throw new IllegalArgumentException("Both usernames required");
 
         User whiteUser = userRepository.findByUsername(white)
-                .orElseThrow(() -> new RuntimeException("White user not found"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy người chơi Trắng"));
         User blackUser = userRepository.findByUsername(black)
-                .orElseThrow(() -> new RuntimeException("Black user not found"));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy người chơi Đen"));
 
         double whiteBefore = whiteUser.getElo() == null ? 1200.0 : whiteUser.getElo();
         double blackBefore = blackUser.getElo() == null ? 1200.0 : blackUser.getElo();

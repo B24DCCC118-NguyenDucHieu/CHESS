@@ -19,7 +19,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Hồ sơ"
+            android:text="@string/nav_profile"
             android:textAppearance="@style/TextAppearance.Chessena.Headline" />
 
         <ImageButton
@@ -27,7 +27,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Làm mới"
+            android:contentDescription="@string/action_refresh"
             android:src="@drawable/ic_refresh"
             android:visibility="gone"
             app:tint="@color/text_primary" />
@@ -37,7 +37,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Cài đặt"
+            android:contentDescription="@string/settings_title"
             android:src="@drawable/ic_settings"
             app:tint="@color/text_primary" />
     </LinearLayout>
@@ -53,7 +53,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Đăng nhập để lưu kết quả, tính Elo và xem lịch sử đấu."
+            android:text="@string/profile_login_prompt"
             android:textColor="@color/text_secondary" />
 
         <com.google.android.material.button.MaterialButton
@@ -62,7 +62,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Đăng nhập" />
+            android:text="@string/action_login" />
     </LinearLayout>
 
     <!-- Đã đăng nhập -->
@@ -141,7 +141,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Elo"
+                        android:text="@string/label_elo"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -179,7 +179,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:layout_marginBottom="8dp"
-                android:text="Lịch sử đấu"
+                android:text="@string/profile_history"
                 android:textAppearance="@style/TextAppearance.Chessena.TitleLarge" />
 
             <ProgressBar
@@ -203,7 +203,7 @@
                 android:id="@+id/tv_empty"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Chưa có ván đấu online nào."
+                android:text="@string/profile_no_matches"
                 android:textColor="@color/text_secondary"
                 android:visibility="gone" />
 
@@ -219,7 +219,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Đăng xuất"
+                android:text="@string/action_logout"
                 app:icon="@drawable/ic_logout" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

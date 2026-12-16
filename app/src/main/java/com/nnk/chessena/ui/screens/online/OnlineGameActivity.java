@@ -199,13 +199,13 @@ public class OnlineGameActivity extends BaseActivity {
             boolean needLogin = s.message != null && s.message.contains("đăng nhập");
             tvErrorMessage.setText(message);
             if (needLogin) {
-                btnErrorAction.setText("Đăng nhập");
+                btnErrorAction.setText(R.string.action_login);
                 btnErrorAction.setOnClickListener(v -> {
                     Navigator.openLogin(this);
                     finish();
                 });
             } else {
-                btnErrorAction.setText("Thử lại");
+                btnErrorAction.setText(R.string.action_retry);
                 btnErrorAction.setOnClickListener(v -> vm.start());
             }
         } else {

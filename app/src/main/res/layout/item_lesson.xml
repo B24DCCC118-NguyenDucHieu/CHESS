@@ -12,6 +12,7 @@
 
     <ImageView
         android:id="@+id/iv_piece"
+        android:importantForAccessibility="no"
         android:layout_width="38dp"
         android:layout_height="38dp" />
 

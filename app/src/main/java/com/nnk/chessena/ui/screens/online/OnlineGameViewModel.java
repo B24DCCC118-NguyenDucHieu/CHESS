@@ -11,6 +11,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.nnk.chessena.ChessenaApp;
+import com.nnk.chessena.data.NetworkStatus;
 import com.nnk.chessena.data.local.Session;
 import com.nnk.chessena.data.local.SessionStore;
 import com.nnk.chessena.data.socket.OnlineEvent;
@@ -84,6 +85,13 @@ public class OnlineGameViewModel extends AndroidViewModel {
             OnlineUiState err = new OnlineUiState();
             err.status = OnlineStatus.ERROR;
             err.message = "Bạn cần đăng nhập để chơi online";
+            state.setValue(err);
+            return;
+        }
+        if (!NetworkStatus.isOnline(getApplication())) {
+            OnlineUiState err = new OnlineUiState();
+            err.status = OnlineStatus.ERROR;
+            err.message = NetworkStatus.OFFLINE_MESSAGE;
             state.setValue(err);
             return;
         }

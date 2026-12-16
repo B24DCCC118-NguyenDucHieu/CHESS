@@ -87,7 +87,7 @@ public class PlayerBarView extends LinearLayout {
         }
         if (advantage > 0) {
             TextView tv = new TextView(getContext());
-            tv.setText(" +" + advantage);
+            tv.setText(getContext().getString(R.string.material_advantage, advantage));
             tv.setTextColor(AppColors.TEXT_SECONDARY);
             tv.setTextSize(12);
             capturedRow.addView(tv);

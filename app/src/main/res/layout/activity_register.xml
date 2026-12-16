@@ -19,7 +19,7 @@
             style="@style/Widget.Chessena.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Tên đăng nhập">
+            android:hint="@string/hint_username">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/et_username"
@@ -33,7 +33,7 @@
             style="@style/Widget.Chessena.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Email">
+            android:hint="@string/hint_email">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/et_email"
@@ -47,7 +47,7 @@
             style="@style/Widget.Chessena.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Mật khẩu (≥ 6 ký tự)"
+            android:hint="@string/hint_password_new"
             app:endIconMode="password_toggle">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -62,7 +62,7 @@
             style="@style/Widget.Chessena.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Nhập lại mật khẩu"
+            android:hint="@string/hint_password_confirm"
             app:endIconMode="password_toggle">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -83,7 +83,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="Quốc tịch">
+                android:hint="@string/hint_nationality">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/et_nationality"
@@ -91,7 +91,7 @@
                     android:layout_height="wrap_content"
                     android:inputType="text"
                     android:maxLines="1"
-                    android:text="Việt Nam" />
+                    android:text="@string/default_nationality" />
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
@@ -100,7 +100,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:hint="Năm sinh">
+                android:hint="@string/hint_birth_year">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/et_birth_year"
@@ -138,7 +138,7 @@
                 style="@style/Widget.Chessena.PrimaryButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Đăng ký" />
+                android:text="@string/action_register" />
         </FrameLayout>
     </LinearLayout>
 </ScrollView>

@@ -61,7 +61,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Thử lại"
+            android:text="@string/action_retry"
             android:visibility="gone" />
 
         <LinearLayout
@@ -83,7 +83,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="Chính xác!"
+                android:text="@string/puzzle_correct"
                 android:textColor="@color/primary"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -95,7 +95,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Câu tiếp theo"
+            android:text="@string/puzzle_next"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
@@ -104,7 +104,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Làm lại"
+            android:text="@string/puzzle_redo"
             android:visibility="gone" />
 
         <Space

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
@@ -61,6 +62,10 @@ public class ChessBoardView extends View {
 
     private final Map<String, Bitmap> images = new HashMap<>();
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // vầng đỏ ô Vua bị chiếu: tạo lại chỉ khi kích thước ô đổi, vị trí đặt bằng Matrix (không cấp phát trong onDraw)
+    private RadialGradient checkShader;
+    private float checkShaderSize = -1;
+    private final Matrix checkMatrix = new Matrix();
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -197,8 +202,13 @@ public class ChessBoardView extends View {
         if (checkSquare != null) {
             float l = left(checkSquare.c);
             float t = top(checkSquare.r);
-            fillPaint.setShader(new RadialGradient(l + sq / 2, t + sq / 2, sq * 0.7f,
-                    0xFFFF2A2A, 0x00FF2A2A, Shader.TileMode.CLAMP));
+            if (checkShader == null || checkShaderSize != sq) {
+                checkShader = new RadialGradient(0, 0, sq * 0.7f, 0xFFFF2A2A, 0x00FF2A2A, Shader.TileMode.CLAMP);
+                checkShaderSize = sq;
+            }
+            checkMatrix.setTranslate(l + sq / 2, t + sq / 2);
+            checkShader.setLocalMatrix(checkMatrix);
+            fillPaint.setShader(checkShader);
             canvas.drawRect(l, t, l + sq, t + sq, fillPaint);
             fillPaint.setShader(null);
         }

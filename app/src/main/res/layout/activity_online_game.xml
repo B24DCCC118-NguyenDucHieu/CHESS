@@ -38,7 +38,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Ghép trận ngẫu nhiên • Có tính Elo"
+            android:text="@string/online_matchmaking_info"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
@@ -48,7 +48,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="32dp"
-            android:text="Huỷ" />
+            android:text="@string/action_cancel" />
     </LinearLayout>
 
     <!-- Lỗi kết nối / chưa đăng nhập -->
@@ -161,7 +161,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:text="Đấu lại"
+                android:text="@string/action_rematch"
                 app:icon="@drawable/ic_swap_vert" />
 
             <com.google.android.material.button.MaterialButton
@@ -171,7 +171,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:text="Tìm ván mới"
+                android:text="@string/action_new_match"
                 app:icon="@drawable/ic_refresh" />
         </LinearLayout>
     </LinearLayout>

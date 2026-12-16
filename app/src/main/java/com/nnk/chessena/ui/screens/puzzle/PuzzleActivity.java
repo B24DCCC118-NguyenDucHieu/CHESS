@@ -107,7 +107,7 @@ public class PuzzleActivity extends BaseActivity {
                 break;
             case WRONG:
                 tvStatus.setVisibility(View.VISIBLE);
-                tvStatus.setText("✗ Chưa đúng, thử lại nhé!");
+                tvStatus.setText(R.string.puzzle_wrong);
                 tvStatus.setTextColor(AppColors.DANGER);
                 tvStatus.setTextSize(18);
                 tvStatus.setTypeface(null, Typeface.BOLD);

@@ -125,10 +125,10 @@ public class RankingFragment extends Fragment {
             } else {
                 h.medal.setVisibility(View.GONE);
                 h.rank.setVisibility(View.VISIBLE);
-                h.rank.setText("#" + (i + 1));
+                h.rank.setText(h.itemView.getContext().getString(R.string.rank_number, i + 1));
             }
             GameWidgets.bindAvatar(h.avatar, item.username);
-            h.name.setText(item.username + (isMe ? " (bạn)" : ""));
+            h.name.setText(isMe ? h.itemView.getContext().getString(R.string.rank_me, item.username) : item.username);
             h.elo.setText(String.valueOf(Math.round(item.elo)));
         }
 

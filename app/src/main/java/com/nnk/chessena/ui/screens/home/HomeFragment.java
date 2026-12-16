@@ -82,7 +82,7 @@ public class HomeFragment extends Fragment {
         userChip.setVisibility(s.loggedIn ? View.VISIBLE : View.GONE);
         if (s.loggedIn) {
             tvUsername.setText(s.username != null ? s.username : "");
-            tvElo.setText("Elo " + (s.user != null && s.user.elo != null ? Math.round(s.user.elo) : "—"));
+            tvElo.setText(getString(R.string.elo_value, s.user != null && s.user.elo != null ? String.valueOf(Math.round(s.user.elo)) : "—"));
             GameWidgets.bindAvatar(tvAvatar, s.username != null ? s.username : "?");
         }
         tvOnlineSubtitle.setText(s.loggedIn

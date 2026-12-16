@@ -1,5 +1,7 @@
 package com.nnk.chessena.data;
 
+import android.content.Context;
+
 import com.nnk.chessena.data.local.SessionStore;
 import com.nnk.chessena.data.remote.ApiService;
 import com.nnk.chessena.data.remote.LoginRequest;
@@ -13,6 +15,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+
+import org.json.JSONObject;
 
 import okhttp3.ResponseBody;
 import retrofit2.Call;
@@ -36,8 +40,10 @@ public class ChessRepository {
 
     private final ApiService api;
     private final SessionStore session;
+    private final Context context;
 
-    public ChessRepository(ApiService api, SessionStore session) {
+    public ChessRepository(Context context, ApiService api, SessionStore session) {
+        this.context = context.getApplicationContext();
         this.api = api;
         this.session = session;
     }
@@ -80,6 +86,10 @@ public class ChessRepository {
     }
 
     private <A, B> void execute(Call<A> call, Mapper<A, B> mapper, Callback<B> cb) {
+        if (!NetworkStatus.isOnline(context)) {
+            cb.onError(NetworkStatus.OFFLINE_MESSAGE);
+            return;
+        }
         call.enqueue(new retrofit2.Callback<A>() {
             @Override
             public void onResponse(Call<A> c, Response<A> response) {
@@ -119,15 +129,28 @@ public class ChessRepository {
         } catch (IOException ignored) {
             // không đọc được nội dung lỗi – dùng thông báo mặc định
         }
+        String serverMsg = messageFrom(body);
         String msg;
-        if (code == 401 || code == 403) {
+        if (serverMsg != null) {
+            // server trả {"message": "..."} (tiếng Việt), vd "Tên đăng nhập đã có người dùng"
+            msg = serverMsg;
+        } else if (code == 401 || code == 403) {
             msg = "Sai tài khoản/mật khẩu hoặc phiên đăng nhập đã hết hạn";
-        } else if (body != null && !body.trim().isEmpty()) {
-            msg = body;
         } else {
             msg = "Lỗi máy chủ (" + code + ")";
         }
         if (code == 401) session.clear();
         return msg;
+    }
+
+    /** Lấy trường "message" trong nội dung lỗi JSON của server, null nếu không có */
+    private static String messageFrom(String body) {
+        if (body == null || !body.trim().startsWith("{")) return null;
+        try {
+            String m = new JSONObject(body).optString("message", "");
+            return m.trim().isEmpty() ? null : m;
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

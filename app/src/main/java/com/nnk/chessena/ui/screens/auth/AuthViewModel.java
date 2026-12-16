@@ -16,6 +16,8 @@ import java.util.regex.Pattern;
 
 public class AuthViewModel extends AndroidViewModel {
 
+    /** Giống quy tắc của server (RegisterRequest): 3–20 ký tự, chữ không dấu, số, _ hoặc . */
+    private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9_.]{3,20}$");
     private static final Pattern EMAIL = Pattern.compile("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$");
 
     private final ChessRepository repo;
@@ -87,13 +89,17 @@ public class AuthViewModel extends AndroidViewModel {
     /** Kiểm tra dữ liệu đăng ký, trả về thông báo lỗi hoặc null nếu hợp lệ. */
     public static String validate(String username, String email, String password, String confirm, String birthYear) {
         if (username.trim().length() < 3) return "Tên đăng nhập phải có ít nhất 3 ký tự";
+        if (!USERNAME.matcher(username.trim()).matches())
+            return "Tên đăng nhập dài tối đa 20 ký tự, chỉ gồm chữ không dấu, số, dấu _ hoặc .";
         if (!EMAIL.matcher(email.trim()).matches()) return "Email không hợp lệ";
         if (password.length() < 6) return "Mật khẩu phải có ít nhất 6 ký tự";
+        if (password.length() > 72) return "Mật khẩu dài tối đa 72 ký tự";
         if (!password.equals(confirm)) return "Mật khẩu nhập lại không khớp";
         if (!birthYear.trim().isEmpty()) {
             Integer year = parseIntOrNull(birthYear);
             int y = year != null ? year : 0;
-            if (y < 1900 || y > 2025) return "Năm sinh không hợp lệ";
+            if (y < 1900 || y > java.util.Calendar.getInstance().get(java.util.Calendar.YEAR))
+                return "Năm sinh không hợp lệ";
         }
         return null;
     }

@@ -1,12 +1,15 @@
 package com.nnk.chessena.ui.screens.puzzle;
 
+import android.app.Application;
 import android.os.Handler;
 import android.os.Looper;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
-import androidx.lifecycle.ViewModel;
+import androidx.annotation.NonNull;
+import androidx.lifecycle.AndroidViewModel;
 
+import com.nnk.chessena.data.local.PuzzleProgressStore;
 import com.nnk.chessena.engine.ChessEngine;
 import com.nnk.chessena.engine.Move;
 import com.nnk.chessena.engine.MoveResult;
@@ -17,7 +20,9 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
-public class PuzzleViewModel extends ViewModel {
+public class PuzzleViewModel extends AndroidViewModel {
+
+    private final PuzzleProgressStore progress;
 
     private final ChessEngine engine = new ChessEngine();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -26,6 +31,14 @@ public class PuzzleViewModel extends ViewModel {
 
     private final MutableLiveData<PuzzleUiState> state = new MutableLiveData<>(new PuzzleUiState());
     private final MutableLiveData<Event<Boolean>> sound = new MutableLiveData<>();
+
+    public PuzzleViewModel(@NonNull Application app) {
+        super(app);
+        progress = new PuzzleProgressStore(app);
+        PuzzleUiState s = new PuzzleUiState();
+        s.solvedIds = progress.solvedIds();
+        state.setValue(s);
+    }
 
     public LiveData<PuzzleUiState> getState() {
         return state;
@@ -106,6 +119,7 @@ public class PuzzleViewModel extends ViewModel {
             Set<Integer> solved = new HashSet<>(s.solvedIds);
             solved.add(p.id);
             s.solvedIds = solved;
+            progress.markSolved(p.id);
             state.setValue(s);
             return;
         }

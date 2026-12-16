@@ -35,7 +35,7 @@ public class ChessenaApp extends Application {
         super.onCreate();
         session = new SessionStore(this);
         settings = new SettingsStore(this);
-        repository = new ChessRepository(ApiClient.create(() -> session.getCachedToken()), session);
+        repository = new ChessRepository(this, ApiClient.create(() -> session.getCachedToken()), session);
         wakeUpServers();
     }
 

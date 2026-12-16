@@ -30,7 +30,7 @@
 
                 <TextView
                     style="@style/Widget.Chessena.SectionTitle"
-                    android:text="Mức độ" />
+                    android:text="@string/setup_difficulty" />
 
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/chips_difficulty"
@@ -42,7 +42,7 @@
                 <TextView
                     style="@style/Widget.Chessena.SectionTitle"
                     android:layout_marginTop="20dp"
-                    android:text="Tôi cầm quân" />
+                    android:text="@string/setup_my_color" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -69,7 +69,7 @@
 
             <TextView
                 style="@style/Widget.Chessena.SectionTitle"
-                android:text="Thời gian mỗi bên" />
+                android:text="@string/setup_time_control" />
 
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/chips_time"
@@ -86,6 +86,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_margin="16dp"
-        android:text="Bắt đầu"
+        android:text="@string/action_start"
         app:icon="@drawable/ic_play_arrow" />
 </LinearLayout>

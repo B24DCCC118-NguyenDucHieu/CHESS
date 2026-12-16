@@ -3,21 +3,21 @@
     <item
         android:id="@+id/nav_home"
         android:icon="@drawable/ic_home"
-        android:title="Trang chủ" />
+        android:title="@string/nav_home" />
     <item
         android:id="@+id/nav_puzzles"
         android:icon="@drawable/ic_extension"
-        android:title="Câu đố" />
+        android:title="@string/nav_puzzle" />
     <item
         android:id="@+id/nav_learn"
         android:icon="@drawable/ic_school"
-        android:title="Học" />
+        android:title="@string/nav_learn" />
     <item
         android:id="@+id/nav_ranking"
         android:icon="@drawable/ic_trophy"
-        android:title="Xếp hạng" />
+        android:title="@string/nav_ranking" />
     <item
         android:id="@+id/nav_profile"
         android:icon="@drawable/ic_person"
-        android:title="Hồ sơ" />
+        android:title="@string/nav_profile" />
 </menu>

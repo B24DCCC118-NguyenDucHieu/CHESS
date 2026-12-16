@@ -1,6 +1,10 @@
 package com.chess.controller;
 
+import com.chess.dto.RegisterRequest;
+import com.chess.exception.ApiException;
 import com.chess.model.User;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import com.chess.service.JwtService;
 import com.chess.service.UserService;
 import org.springframework.web.bind.annotation.*;
@@ -22,8 +26,8 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public Map<String, Object> register(@RequestBody User user) {
-        User saved = userService.register(user);
+    public Map<String, Object> register(@Valid @RequestBody RegisterRequest req) {
+        User saved = userService.register(req);
         String token = jwtService.generateToken(saved.getUsername());
 
         saved.setPassword((String) null); // tránh lỗi nulltype
@@ -49,6 +53,6 @@ public class AuthController {
                     res.put("user", u);
                     return res;
                 })
-                .orElseThrow(() -> new RuntimeException("Invalid credentials"));
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu"));
     }
 }

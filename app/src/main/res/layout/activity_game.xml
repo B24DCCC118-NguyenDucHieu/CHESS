@@ -59,7 +59,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="  Máy đang suy nghĩ..."
+                android:text="@string/ai_thinking"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -69,7 +69,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:text="Chiếu! Hãy bảo vệ Vua"
+            android:text="@string/check_warning"
             android:textColor="@color/danger"
             android:textStyle="bold"
             android:visibility="gone" />

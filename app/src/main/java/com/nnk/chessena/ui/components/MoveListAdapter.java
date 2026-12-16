@@ -43,7 +43,7 @@ public class MoveListAdapter extends RecyclerView.Adapter<MoveListAdapter.ViewHo
         boolean last = i == moves.size() - 1;
         if (i % 2 == 0) {
             h.number.setVisibility(View.VISIBLE);
-            h.number.setText((i / 2 + 1) + ".");
+            h.number.setText(h.itemView.getContext().getString(R.string.move_number, i / 2 + 1));
         } else {
             h.number.setVisibility(View.GONE);
         }

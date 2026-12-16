@@ -24,7 +24,7 @@ public class RegisterActivity extends BaseActivity {
         setContentView(R.layout.activity_register);
         vm = new ViewModelProvider(this).get(AuthViewModel.class);
 
-        ((TextView) findViewById(R.id.tv_auth_title)).setText("Tạo tài khoản");
+        ((TextView) findViewById(R.id.tv_auth_title)).setText(R.string.register_title);
         findViewById(R.id.btn_back).setOnClickListener(v -> finish());
 
         EditText etUsername = findViewById(R.id.et_username);

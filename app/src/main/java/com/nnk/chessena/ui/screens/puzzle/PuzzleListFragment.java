@@ -13,10 +13,14 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.nnk.chessena.R;
+import com.nnk.chessena.data.local.PuzzleProgressStore;
 import com.nnk.chessena.ui.navigation.Navigator;
 
 /** Danh sách câu đố */
 public class PuzzleListFragment extends Fragment {
+
+    private PuzzleProgressStore progress;
+    private PuzzleAdapter adapter;
 
     public PuzzleListFragment() {
         super(R.layout.fragment_puzzle_list);
@@ -26,7 +30,16 @@ public class PuzzleListFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         RecyclerView rv = view.findViewById(R.id.rv_puzzles);
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
-        rv.setAdapter(new PuzzleAdapter());
+        progress = new PuzzleProgressStore(requireContext());
+        adapter = new PuzzleAdapter();
+        rv.setAdapter(adapter);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // quay lại từ màn giải đố: cập nhật dấu đã giải
+        if (adapter != null) adapter.notifyDataSetChanged();
     }
 
     private class PuzzleAdapter extends RecyclerView.Adapter<PuzzleAdapter.ViewHolder> {
@@ -41,9 +54,12 @@ public class PuzzleListFragment extends Fragment {
         @Override
         public void onBindViewHolder(@NonNull ViewHolder h, int i) {
             Puzzle p = Puzzles.PUZZLES.get(i);
-            h.number.setText(String.valueOf(i + 1));
+            boolean solved = progress.isSolved(p.id);
+            h.number.setText(solved ? "✓" : String.valueOf(i + 1));
             h.title.setText(p.title);
-            h.subtitle.setText((p.sideToMove == 'w' ? "Trắng" : "Đen") + " đi • " + (p.solution.size() + 1) / 2 + " nước");
+            String side = getString(p.sideToMove == 'w' ? R.string.color_white : R.string.color_black);
+            String sub = getString(R.string.puzzle_subtitle, side, (p.solution.size() + 1) / 2);
+            h.subtitle.setText(solved ? getString(R.string.puzzle_subtitle_solved, sub) : sub);
             h.rating.setText(String.valueOf(p.rating));
             h.itemView.setOnClickListener(v -> Navigator.openPuzzle(requireContext(), h.getBindingAdapterPosition()));
         }

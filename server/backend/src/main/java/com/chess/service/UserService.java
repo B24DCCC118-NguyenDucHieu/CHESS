@@ -1,6 +1,9 @@
 package com.chess.service;
 
 import com.chess.model.User;
+import com.chess.dto.RegisterRequest;
+import com.chess.exception.ApiException;
+import org.springframework.http.HttpStatus;
 import com.chess.dto.PlayerRankingDTO;
 import com.chess.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -18,36 +21,35 @@ public class UserService {
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
     // -------- REGISTER --------
-    public User register(User user) {
+    public User register(RegisterRequest req) {
+        String username = req.getUsername().trim();
+        String email = req.getEmail().trim().toLowerCase();
 
-        if (userRepository.existsByUsername(user.getUsername())) {
-            throw new RuntimeException("Username already exists");
+        if (userRepository.existsByUsername(username)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Tên đăng nhập đã có người dùng");
+        }
+        if (userRepository.existsByEmail(email)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Email đã được đăng ký");
         }
 
-        if (userRepository.existsByEmail(user.getEmail())) {
-            throw new RuntimeException("Email already exists");
-        }
-
-        // Encrypt password
-        user.setPassword(encoder.encode(user.getPassword()));
-
-        // Default ELO
-        if (user.getElo() == null) {
-            user.setElo(1200.0);
-        }
-
-        // Default role
-        if (user.getRole() == null) {
-            user.setRole("USER");
-        }
-
+        // Elo và quyền luôn do server đặt, không lấy từ dữ liệu client gửi lên
+        User user = new User();
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setPassword(encoder.encode(req.getPassword()));
+        String nationality = req.getNationality();
+        user.setNationality(nationality == null || nationality.isBlank() ? null : nationality.trim());
+        user.setBirthYear(req.getBirthYear());
+        user.setElo(1200.0);
+        user.setRole("USER");
         return userRepository.save(user);
     }
  
     // -------- LOGIN --------
     public Optional<User> login(String username, String rawPassword) {
+        if (username == null || rawPassword == null) return Optional.empty();
 
-        Optional<User> foundUser = userRepository.findByUsername(username);
+        Optional<User> foundUser = userRepository.findByUsername(username.trim());
 
         if (foundUser.isEmpty()) return Optional.empty();
 

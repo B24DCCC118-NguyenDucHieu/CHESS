@@ -23,7 +23,7 @@
 
             <TextView
                 style="@style/Widget.Chessena.SectionTitle"
-                android:text="Giao diện bàn cờ" />
+                android:text="@string/settings_board_theme" />
 
             <!-- 4 ô xem trước theme (tạo trong SettingsActivity) -->
             <LinearLayout
@@ -52,7 +52,7 @@
                 style="@style/Widget.Chessena.SectionTitle"
                 android:layout_marginTop="24dp"
                 android:layout_marginBottom="0dp"
-                android:text="Máy chủ" />
+                android:text="@string/settings_server" />
 
             <TextView
                 android:id="@+id/tv_api"

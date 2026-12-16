@@ -40,7 +40,7 @@ public class LoginActivity extends BaseActivity {
         setContentView(R.layout.activity_login);
         vm = new ViewModelProvider(this).get(AuthViewModel.class);
 
-        ((TextView) findViewById(R.id.tv_auth_title)).setText("Đăng nhập");
+        ((TextView) findViewById(R.id.tv_auth_title)).setText(R.string.action_login);
         findViewById(R.id.btn_back).setOnClickListener(v -> finish());
 
         tvInfo = findViewById(R.id.tv_info);

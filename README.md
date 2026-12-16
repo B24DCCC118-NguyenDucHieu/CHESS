@@ -64,7 +64,8 @@ chessena.socketUrl=http://192.168.1.10:3001
 # chessena.socketUrl=https://chessena-socket.onrender.com
 ```
 
-Dùng IP LAN thì phải mở cổng 8080 và 3001 trên Windows Firewall.
+Dùng IP LAN thì phải mở cổng 8080 và 3001 trên Windows Firewall, và cài bản **debug** (`gradlew assembleDebug`):
+bản release chỉ cho phép HTTPS (trừ `10.0.2.2` / `localhost` của emulator).
 
 ### Xuất APK cài lên điện thoại thật
 

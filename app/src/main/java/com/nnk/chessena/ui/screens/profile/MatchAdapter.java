@@ -1,5 +1,6 @@
 package com.nnk.chessena.ui.screens.profile;
 
+import android.content.Context;
 import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -65,11 +66,12 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.ViewHolder> 
         if (playedAt.length() > 16) playedAt = playedAt.substring(0, 16);
 
         h.dot.setBackgroundTintList(ColorStateList.valueOf(color));
-        h.opponent.setText("vs " + opponent);
-        h.meta.setText((iAmWhite ? "Trắng" : "Đen") + " • " + playedAt);
+        Context ctx = h.itemView.getContext();
+        h.opponent.setText(ctx.getString(R.string.match_vs, opponent));
+        h.meta.setText(ctx.getString(R.string.match_meta, ctx.getString(iAmWhite ? R.string.color_white : R.string.color_black), playedAt));
         h.result.setText(label);
         h.result.setTextColor(color);
-        h.elo.setText(after + " (" + (delta >= 0 ? "+" : "") + delta + ")");
+        h.elo.setText(ctx.getString(R.string.match_elo_change, String.valueOf(after), (delta >= 0 ? "+" : "") + delta));
         h.elo.setTextColor(delta >= 0 ? AppColors.PRIMARY : AppColors.DANGER);
     }
 

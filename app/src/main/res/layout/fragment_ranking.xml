@@ -24,7 +24,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="Bảng xếp hạng Elo"
+            android:text="@string/ranking_title"
             android:textAppearance="@style/TextAppearance.Chessena.Headline" />
     </LinearLayout>
 
@@ -40,7 +40,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Đăng nhập để xem bảng xếp hạng"
+            android:text="@string/ranking_login_prompt"
             android:textColor="@color/text_secondary" />
 
         <com.google.android.material.button.MaterialButton
@@ -49,7 +49,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Đăng nhập" />
+            android:text="@string/action_login" />
     </LinearLayout>
 
     <!-- Đang tải -->
@@ -87,7 +87,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Thử lại" />
+            android:text="@string/action_retry" />
     </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView

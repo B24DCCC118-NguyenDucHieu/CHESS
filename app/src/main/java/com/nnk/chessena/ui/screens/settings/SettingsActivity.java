@@ -54,9 +54,9 @@ public class SettingsActivity extends BaseActivity {
         swCoords = setupToggle(R.id.toggle_coords, "Hiện toạ độ", "a–h, 1–8 trên bàn cờ", v -> store.setCoordinates(v));
         swHighlight = setupToggle(R.id.toggle_highlight, "Gợi ý nước đi", "Hiện các ô quân có thể đi", v -> store.setHighlight(v));
 
-        ((TextView) findViewById(R.id.tv_api)).setText("API: " + BuildConfig.API_BASE_URL);
-        ((TextView) findViewById(R.id.tv_socket)).setText("Socket: " + BuildConfig.SOCKET_URL);
-        ((TextView) findViewById(R.id.tv_version)).setText("Chessena v" + BuildConfig.VERSION_NAME + " • Nhóm NNK");
+        ((TextView) findViewById(R.id.tv_api)).setText(getString(R.string.settings_api_url, BuildConfig.API_BASE_URL));
+        ((TextView) findViewById(R.id.tv_socket)).setText(getString(R.string.settings_socket_url, BuildConfig.SOCKET_URL));
+        ((TextView) findViewById(R.id.tv_version)).setText(getString(R.string.settings_version, BuildConfig.VERSION_NAME));
 
         store.getSettings().observe(this, s -> {
             current = s;
