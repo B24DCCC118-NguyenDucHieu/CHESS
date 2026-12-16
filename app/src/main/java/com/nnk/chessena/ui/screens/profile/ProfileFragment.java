@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.nnk.chessena.R;
+import com.nnk.chessena.ui.components.EloChartView;
 import com.nnk.chessena.ui.components.GameWidgets;
 import com.nnk.chessena.ui.navigation.Navigator;
 import com.nnk.chessena.ui.theme.AppColors;
@@ -79,6 +80,8 @@ public class ProfileFragment extends Fragment {
         TextView tvNationality = view.findViewById(R.id.tv_nationality);
         TextView tvElo = view.findViewById(R.id.tv_elo);
         View progress = view.findViewById(R.id.progress_history);
+        View sectionChart = view.findViewById(R.id.section_elo_chart);
+        EloChartView eloChart = view.findViewById(R.id.elo_chart);
         TextView tvError = view.findViewById(R.id.tv_error);
         View tvEmpty = view.findViewById(R.id.tv_empty);
         View statWins = view.findViewById(R.id.stat_wins);
@@ -107,6 +110,9 @@ public class ProfileFragment extends Fragment {
             tvError.setText(s.error);
             tvEmpty.setVisibility(!s.loading && s.history.isEmpty() && s.error == null ? View.VISIBLE : View.GONE);
             adapter.submit(s.history, s.username);
+            java.util.List<Double> elo = ProfileViewModel.eloSeries(s.history, s.username);
+            sectionChart.setVisibility(elo.size() >= 2 ? View.VISIBLE : View.GONE);
+            eloChart.setPoints(elo);
         });
     }
 

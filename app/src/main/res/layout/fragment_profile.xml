@@ -173,6 +173,30 @@
                     layout="@layout/item_mini_stat" />
             </LinearLayout>
 
+            <!-- Biểu đồ Elo: chỉ hiện khi đã có ít nhất 1 ván -->
+            <LinearLayout
+                android:id="@+id/section_elo_chart"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/profile_elo_chart"
+                    android:textAppearance="@style/TextAppearance.Chessena.TitleLarge" />
+
+                <com.nnk.chessena.ui.components.EloChartView
+                    android:id="@+id/elo_chart"
+                    android:layout_width="match_parent"
+                    android:layout_height="150dp"
+                    android:background="@drawable/bg_card_surface"
+                    android:padding="8dp" />
+            </LinearLayout>
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

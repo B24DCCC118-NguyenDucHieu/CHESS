@@ -16,6 +16,7 @@ import com.nnk.chessena.data.remote.MatchItem;
 import com.nnk.chessena.data.remote.UserDto;
 import com.nnk.chessena.ui.components.Event;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -167,5 +168,20 @@ public class ProfileViewModel extends AndroidViewModel {
             default:
                 return 0;
         }
+    }
+
+    /**
+     * Elo của [me] theo thời gian để vẽ biểu đồ: Elo trước ván cũ nhất, rồi Elo sau từng ván.
+     * @param historyNewestFirst lịch sử đấu, ván mới nhất đứng đầu (như ChessRepository trả về)
+     */
+    public static List<Double> eloSeries(List<MatchItem> historyNewestFirst, String me) {
+        List<Double> points = new ArrayList<>();
+        for (int i = historyNewestFirst.size() - 1; i >= 0; i--) {
+            MatchItem m = historyNewestFirst.get(i);
+            boolean iAmWhite = me != null && me.equalsIgnoreCase(m.playerWhiteUsername);
+            if (points.isEmpty()) points.add(iAmWhite ? m.whiteEloBefore : m.blackEloBefore);
+            points.add(iAmWhite ? m.whiteEloAfter : m.blackEloAfter);
+        }
+        return points;
     }
 }

@@ -95,4 +95,8 @@
     <string name="home_resume_ai">Đấu máy (%1$s)</string>
     <string name="home_resume_local">Hai người chơi</string>
     <string name="home_resume_subtitle">%1$s • %2$d nước đã đi</string>
+    <!-- dấu ? phải escape, nếu không Android hiểu là tham chiếu thuộc tính -->
+    <string name="color_random_mark">\?</string>
+    <string name="profile_elo_chart">Biến động Elo</string>
+    <string name="elo_chart_desc">Biểu đồ Elo qua %1$d ván, từ %2$d đến %3$d</string>
 </resources>
