@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -29,6 +30,9 @@ public class MatchService {
         // optional: keep decimals reasonable
         return Math.round(v * 100.0) / 100.0;
     }
+
+    private static final Pattern REASON = Pattern.compile("^[a-z]{1,20}$");
+    private static final Pattern MOVES = Pattern.compile("^$|^[a-h][1-8][a-h][1-8][qrbn]?( [a-h][1-8][a-h][1-8][qrbn]?)*$");
 
     @Transactional
     public MatchHistory recordMatchAndUpdateElo(MatchResultRequest req) {
@@ -90,6 +94,10 @@ public class MatchService {
         mh.setBlackEloAfter(blackAfter);
         mh.setWhiteEloChange(whiteChange);
         mh.setBlackEloChange(blackChange);
+        // chỉ lưu khi đúng định dạng; sai thì bỏ qua chứ không làm mất kết quả trận / Elo
+        mh.setReason(req.getReason() != null && REASON.matcher(req.getReason()).matches() ? req.getReason() : null);
+        mh.setMoves(req.getMoves() != null && req.getMoves().length() <= 8000
+                && MOVES.matcher(req.getMoves()).matches() ? req.getMoves() : null);
 
         return matchHistoryRepository.save(mh);
     }

@@ -3,6 +3,7 @@
 
     <string name="action_back">Quay lại</string>
     <string name="action_cancel">Huỷ</string>
+    <string name="action_change_password">Đổi mật khẩu</string>
     <string name="action_login">Đăng nhập</string>
     <string name="action_logout">Đăng xuất</string>
     <string name="action_new_match">Tìm ván mới</string>
@@ -10,6 +11,7 @@
     <string name="action_register">Đăng ký</string>
     <string name="action_rematch">Đấu lại</string>
     <string name="action_retry">Thử lại</string>
+    <string name="action_save">Lưu</string>
     <string name="action_start">Bắt đầu</string>
     <string name="ai_thinking">"  Máy đang suy nghĩ…"</string>
     <string name="brand_title">CHESSENA</string>
@@ -23,7 +25,9 @@
     <string name="hint_nationality">Quốc tịch</string>
     <string name="hint_password">Mật khẩu</string>
     <string name="hint_password_confirm">Nhập lại mật khẩu</string>
+    <string name="hint_password_current">Mật khẩu hiện tại</string>
     <string name="hint_password_new">Mật khẩu (≥ 6 ký tự)</string>
+    <string name="hint_password_new_change">Mật khẩu mới (≥ 6 ký tự)</string>
     <string name="hint_username">Tên đăng nhập</string>
     <string name="home_play_online">Chơi trực tuyến</string>
     <string name="home_stats">Thành tích</string>
@@ -32,6 +36,7 @@
     <string name="learn_title">Học cờ</string>
     <string name="match_elo_change">%1$s (%2$s)</string>
     <string name="match_meta">%1$s • %2$s</string>
+    <string name="match_meta_replay">%1$s • Xem lại ›</string>
     <string name="match_vs">vs %1$s</string>
     <string name="material_advantage">" +%1$d"</string>
     <string name="move_number">%1$d.</string>
@@ -55,8 +60,28 @@
     <string name="rank_number">#%1$d</string>
     <string name="ranking_login_prompt">Đăng nhập để xem bảng xếp hạng</string>
     <string name="ranking_title">Bảng xếp hạng Elo</string>
+    <string name="reason_abandon">Bỏ trận</string>
+    <string name="reason_agreed">Hai bên đồng ý hoà</string>
+    <string name="reason_checkmate">Chiếu hết</string>
+    <string name="reason_fifty">Luật 50 nước</string>
+    <string name="reason_insufficient">Không đủ quân để chiếu hết</string>
+    <string name="reason_repetition">Lặp lại thế cờ 3 lần</string>
+    <string name="reason_resign">Đầu hàng</string>
+    <string name="reason_stalemate">Hết nước đi (pat)</string>
+    <string name="reason_timeout">Hết giờ</string>
     <string name="register_now">Đăng ký ngay</string>
     <string name="register_title">Tạo tài khoản</string>
+    <string name="replay_black_won">Đen thắng</string>
+    <string name="replay_draw">Hoà</string>
+    <string name="replay_first">Đầu ván</string>
+    <string name="replay_last">Cuối ván</string>
+    <string name="replay_next">Tiến</string>
+    <string name="replay_position">Nước %1$d / %2$d</string>
+    <string name="replay_prev">Lùi</string>
+    <string name="replay_start_position">Thế cờ ban đầu • Ván có %1$d nước</string>
+    <string name="replay_title">Xem lại ván</string>
+    <string name="replay_unavailable">Ván này được đấu trước khi có chức năng xem lại nên không có dữ liệu nước đi</string>
+    <string name="replay_white_won">Trắng thắng</string>
     <string name="settings_api_url">API: %1$s</string>
     <string name="settings_board_theme">Giao diện bàn cờ</string>
     <string name="settings_server">Máy chủ</string>

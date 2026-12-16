@@ -41,6 +41,10 @@
             android:exported="false"
             android:screenOrientation="portrait" />
         <activity
+            android:name=".ui.screens.replay.ReplayActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
             android:name=".ui.screens.settings.SettingsActivity"
             android:exported="false"
             android:screenOrientation="portrait" />

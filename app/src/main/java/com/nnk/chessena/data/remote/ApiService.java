@@ -17,6 +17,9 @@ public interface ApiService {
     @POST("api/auth/register")
     Call<UserDto> register(@Body RegisterRequest body);
 
+    @POST("api/user/change-password")
+    Call<MessageResponse> changePassword(@Body ChangePasswordRequest body);
+
     @GET("api/user/me")
     Call<UserDto> me();
 

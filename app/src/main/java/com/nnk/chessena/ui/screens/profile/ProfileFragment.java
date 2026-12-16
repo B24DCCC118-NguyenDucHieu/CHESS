@@ -1,8 +1,13 @@
 package com.nnk.chessena.ui.screens.profile;
 
+import android.content.DialogInterface;
 import android.os.Bundle;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -11,6 +16,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.nnk.chessena.R;
 import com.nnk.chessena.ui.components.GameWidgets;
 import com.nnk.chessena.ui.navigation.Navigator;
@@ -25,6 +31,7 @@ public class ProfileFragment extends Fragment {
     }
 
     private ProfileViewModel vm;
+    private AlertDialog passwordDialog;
 
     /** Mở lại tab Hồ sơ thì tải lại Elo + lịch sử đấu */
     @Override
@@ -43,6 +50,22 @@ public class ProfileFragment extends Fragment {
         view.findViewById(R.id.btn_settings).setOnClickListener(v -> Navigator.openSettings(requireContext()));
         view.findViewById(R.id.btn_login).setOnClickListener(v -> Navigator.openLogin(requireContext()));
         view.findViewById(R.id.btn_logout).setOnClickListener(v -> vm.logout());
+        view.findViewById(R.id.btn_change_password).setOnClickListener(v -> showChangePasswordDialog());
+        vm.getPasswordResult().observe(getViewLifecycleOwner(), event -> {
+            ProfileViewModel.PasswordResult r = event.getContentIfNotHandled();
+            if (r == null) return;
+            if (r.success) {
+                if (passwordDialog != null) passwordDialog.dismiss();
+                Toast.makeText(requireContext(), r.message, Toast.LENGTH_SHORT).show();
+            } else if (passwordDialog != null && passwordDialog.isShowing()) {
+                TextView err = passwordDialog.findViewById(R.id.tv_password_error);
+                if (err != null) {
+                    err.setText(r.message);
+                    err.setVisibility(View.VISIBLE);
+                }
+                passwordDialog.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(true);
+            }
+        });
 
         RecyclerView rv = view.findViewById(R.id.rv_history);
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -100,5 +123,31 @@ public class ProfileFragment extends Fragment {
         TextView tvLabel = root.findViewById(R.id.tv_label);
         tvLabel.setText(label);
         tvLabel.setTextSize(13);
+    }
+
+    private void showChangePasswordDialog() {
+        View form = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_change_password, null);
+        TextView etOld = form.findViewById(R.id.et_old_password);
+        TextView etNew = form.findViewById(R.id.et_new_password);
+        TextView etConfirm = form.findViewById(R.id.et_confirm_password);
+        TextView tvError = form.findViewById(R.id.tv_password_error);
+        passwordDialog = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.action_change_password)
+                .setView(form)
+                .setPositiveButton(R.string.action_save, null) // gán sau để không tự đóng khi có lỗi
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+        passwordDialog.setOnDismissListener(d -> passwordDialog = null);
+        passwordDialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
+            tvError.setVisibility(View.GONE);
+            v.setEnabled(false); // tránh bấm nhiều lần khi đang gửi
+            vm.changePassword(etOld.getText().toString(), etNew.getText().toString(), etConfirm.getText().toString());
+        });
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (passwordDialog != null) passwordDialog.dismiss();
+        super.onDestroyView();
     }
 }

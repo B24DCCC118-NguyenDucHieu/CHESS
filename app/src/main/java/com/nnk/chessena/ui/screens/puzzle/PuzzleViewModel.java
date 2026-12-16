@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel;
 
 import com.nnk.chessena.data.local.PuzzleProgressStore;
 import com.nnk.chessena.engine.ChessEngine;
+import com.nnk.chessena.engine.GameOver;
 import com.nnk.chessena.engine.Move;
 import com.nnk.chessena.engine.MoveResult;
 import com.nnk.chessena.engine.Square;
@@ -103,7 +104,11 @@ public class PuzzleViewModel extends AndroidViewModel {
     private void tryMove(Square from, Square to) {
         Puzzle p = current().puzzle();
         Move expected = Puzzles.parseUci(p.solution.get(step));
-        if (!expected.equals(new Move(from, to))) {
+        boolean lastStep = step == p.solution.size() - 1;
+        boolean ok = expected.equals(new Move(from, to))
+                // nước cuối: nước chiếu hết khác với đáp án cũng được tính là đúng
+                || (lastStep && isCheckmate(p, step, new Move(from, to)));
+        if (!ok) {
             PuzzleUiState s = current().copy();
             s.selected = null;
             s.hints = Collections.emptyList();
@@ -135,6 +140,21 @@ public class PuzzleViewModel extends AndroidViewModel {
             s.busy = false;
             state.setValue(s);
         }, 500);
+    }
+
+    /** Đi lại các nước đáp án [0, step) rồi đi thử [move]: có chiếu hết bên kia không */
+    private static boolean isCheckmate(Puzzle p, int step, Move move) {
+        ChessEngine test = new ChessEngine();
+        test.loadPosition(Puzzles.parseFen(p.fen), p.sideToMove);
+        for (int i = 0; i < step; i++) {
+            Move m = Puzzles.parseUci(p.solution.get(i));
+            if (test.movePiece(m.from.r, m.from.c, m.to.r, m.to.c).promotionPos != null) test.promote('q');
+        }
+        MoveResult r = test.movePiece(move.from.r, move.from.c, move.to.r, move.to.c);
+        if (!r.valid) return false;
+        if (r.promotionPos != null) test.promote('q');
+        GameOver over = test.getGameOver();
+        return over != null && !over.isDraw() && over.winner == p.sideToMove;
     }
 
     private void play(Square from, Square to) {

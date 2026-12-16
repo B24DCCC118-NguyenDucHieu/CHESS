@@ -63,6 +63,20 @@ public class UserService {
         return Optional.empty();
     }
 
+    // -------- ĐỔI MẬT KHẨU --------
+    public void changePassword(String username, String oldPassword, String newPassword) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập đã hết hạn"));
+        if (!encoder.matches(oldPassword, user.getPassword())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không đúng");
+        }
+        if (oldPassword.equals(newPassword)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mật khẩu mới phải khác mật khẩu cũ");
+        }
+        user.setPassword(encoder.encode(newPassword));
+        userRepository.save(user);
+    }
+
     public User findByUsername(String username) {
       return userRepository.findByUsername(username).orElse(null);
     }

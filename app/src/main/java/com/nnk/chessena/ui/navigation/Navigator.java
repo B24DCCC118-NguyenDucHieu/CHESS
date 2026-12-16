@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 
 import com.nnk.chessena.ChessenaApp;
+import com.nnk.chessena.data.remote.MatchItem;
 import com.nnk.chessena.ui.screens.auth.LoginActivity;
 import com.nnk.chessena.ui.screens.online.OnlineGameActivity;
 import com.nnk.chessena.ui.screens.play.GameActivity;
@@ -11,6 +12,7 @@ import com.nnk.chessena.ui.screens.play.GameConfig;
 import com.nnk.chessena.ui.screens.play.GameMode;
 import com.nnk.chessena.ui.screens.play.PlaySetupActivity;
 import com.nnk.chessena.ui.screens.puzzle.PuzzleActivity;
+import com.nnk.chessena.ui.screens.replay.ReplayActivity;
 import com.nnk.chessena.ui.screens.settings.SettingsActivity;
 
 /**
@@ -57,6 +59,19 @@ public final class Navigator {
     public static void openPuzzle(Context context, int index) {
         Intent i = new Intent(context, PuzzleActivity.class);
         i.putExtra(PuzzleActivity.EXTRA_INDEX, index);
+        context.startActivity(i);
+    }
+
+    /** Xem lại một ván trong Lịch sử đấu; [me] là tên người đang xem để lật bàn đúng phía. */
+    public static void openReplay(Context context, MatchItem m, String me) {
+        Intent i = new Intent(context, ReplayActivity.class);
+        i.putExtra(ReplayActivity.EXTRA_MOVES, m.moves);
+        i.putExtra(ReplayActivity.EXTRA_WHITE, m.playerWhiteUsername);
+        i.putExtra(ReplayActivity.EXTRA_BLACK, m.playerBlackUsername);
+        i.putExtra(ReplayActivity.EXTRA_RESULT, m.result);
+        i.putExtra(ReplayActivity.EXTRA_REASON, m.reason);
+        boolean iAmBlack = me != null && me.equalsIgnoreCase(m.playerBlackUsername);
+        i.putExtra(ReplayActivity.EXTRA_MY_COLOR, iAmBlack ? 'b' : 'w');
         context.startActivity(i);
     }
 

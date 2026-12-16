@@ -26,5 +26,13 @@ public class MatchHistory {
     private Double whiteEloChange;
     private Double blackEloChange;
 
+    /** Lý do kết thúc: checkmate, resign, timeout, abandon, draw, stalemate, insufficient, fifty, repetition */
+    @Column(length = 20)
+    private String reason;
+
+    /** Các nước đi dạng "e2e4 e7e5 ... a7a8q", dùng để xem lại ván */
+    @Column(columnDefinition = "TEXT")
+    private String moves;
+
     private LocalDateTime playedAt = LocalDateTime.now();
 }

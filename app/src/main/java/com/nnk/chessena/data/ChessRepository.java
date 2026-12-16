@@ -4,6 +4,8 @@ import android.content.Context;
 
 import com.nnk.chessena.data.local.SessionStore;
 import com.nnk.chessena.data.remote.ApiService;
+import com.nnk.chessena.data.remote.ChangePasswordRequest;
+import com.nnk.chessena.data.remote.MessageResponse;
 import com.nnk.chessena.data.remote.LoginRequest;
 import com.nnk.chessena.data.remote.LoginResponse;
 import com.nnk.chessena.data.remote.MatchItem;
@@ -62,6 +64,11 @@ public class ChessRepository {
 
     public void me(Callback<UserDto> cb) {
         execute(api.me(), user -> user, cb);
+    }
+
+    public void changePassword(String oldPassword, String newPassword, Callback<String> cb) {
+        execute(api.changePassword(new ChangePasswordRequest(oldPassword, newPassword)),
+                (MessageResponse res) -> res != null && res.message != null ? res.message : "Đã đổi mật khẩu", cb);
     }
 
     public void history(String username, Callback<List<MatchItem>> cb) {

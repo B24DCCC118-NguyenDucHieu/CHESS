@@ -50,6 +50,7 @@ class ChessEngine {
     this.halfmoveClock = 0;
     this.positionCounts = new Map();
     this.moveHistory = [];
+    this.uciMoves = []; // nước đi dạng "e2e4" / "a7a8q" để lưu lại và xem lại ván
     this.whiteLost = [];
     this.blackLost = [];
     this.gameOver = null;
@@ -322,6 +323,8 @@ class ChessEngine {
     if (piece[1] === 'k' && Math.abs(toCol - fromCol) === 2) castle = { side: toCol === 6 ? 'kingside' : 'queenside' };
 
     const captured = this.applyMoveCore(fromRow, fromCol, toRow, toCol);
+    const sqName = (r, c) => String.fromCharCode(97 + c) + (8 - r);
+    this.uciMoves.push(sqName(fromRow, fromCol) + sqName(toRow, toCol));
     if (captured !== EMPTY) (captured[0] === 'w' ? this.whiteLost : this.blackLost).push(captured);
     this.halfmoveClock = (piece[1] === 'p' || captured !== EMPTY) ? 0 : this.halfmoveClock + 1;
     this.turn = opposite(mover);
@@ -345,6 +348,7 @@ class ChessEngine {
     if (!pos || typeof newPiece !== 'string' || !'qrbn'.includes(newPiece) || newPiece.length !== 1) return false;
     const color = this.promotionColor;
     this.board[pos.r][pos.c] = color + newPiece;
+    this.uciMoves[this.uciMoves.length - 1] += newPiece;
     this.pendingPromotion = null;
     this.promotionColor = null;
     const last = this.moveHistory[this.moveHistory.length - 1];

@@ -11,4 +11,8 @@ public class MatchItem {
     public double blackEloAfter;
     public String result;
     public String playedAt;
+    /** Lý do kết thúc (checkmate, resign...), null với ván cũ */
+    public String reason;
+    /** Các nước dạng "e2e4 e7e5 ...", null với ván đấu trước khi có chức năng xem lại */
+    public String moves;
 }

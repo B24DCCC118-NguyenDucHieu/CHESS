@@ -7,13 +7,13 @@ App cờ vua Android phong cách chess.com: chơi với máy, hai người, tr�
 | Màn hình | Chức năng |
 |---|---|
 | Trang chủ | Lối tắt chơi online / đấu máy / 2 người / câu đố / học, hiển thị Elo, thống kê |
-| Đấu với máy | 5 mức độ (độ sâu 1–5), chọn màu quân, đồng hồ, gợi ý nước, lật bàn, đầu hàng, phong cấp, chiếu hết / pat / hoà |
-| Hai người chơi | Chơi chung một máy, có đồng hồ |
+| Đấu với máy | 5 mức độ (độ sâu 1–5), chọn màu quân, đồng hồ, gợi ý nước, hoàn tác, lật bàn, đầu hàng, phong cấp, chiếu hết / pat / hoà |
+| Hai người chơi | Chơi chung một máy, có đồng hồ, hoàn tác |
 | Chơi trực tuyến | Ghép trận, hiện tên đối thủ, đồng hồ 10 phút/bên (server tính giờ), xin hoà, đầu hàng, đấu lại (đổi màu), mất mạng được vào lại ván trong 30 giây, rời trận bị xử thua, lưu kết quả + cập nhật Elo |
-| Đăng nhập / Đăng ký | JWT lưu bằng SharedPreferences, kiểm tra dữ liệu nhập |
-| Hồ sơ | Thông tin, Elo, thắng/hoà/thua, lịch sử đấu, đăng xuất |
+| Đăng nhập / Đăng ký | JWT lưu bằng SharedPreferences, kiểm tra dữ liệu nhập (cả app và server), báo ngay khi mất mạng |
+| Hồ sơ | Thông tin, Elo, thắng/hoà/thua, lịch sử đấu, **xem lại từng nước của ván online**, đổi mật khẩu, đăng xuất |
 | Xếp hạng | Bảng xếp hạng Elo, làm nổi bật người dùng |
-| Câu đố | 8 câu đố chiến thuật, đối thủ tự đáp trả |
+| Câu đố | 23 câu đố chiến thuật (chiếu hết 1–2 nước, chĩa đôi, xiên, ghim...), có câu cầm Đen, đối thủ tự đáp trả, lưu câu đã giải; nước chiếu hết khác đáp án cũng được tính đúng |
 | Học cờ | Chọn quân để xem cách đi trên bàn cờ, luật chơi |
 | Cài đặt | 4 theme bàn cờ, âm thanh, toạ độ, gợi ý nước đi |
 
@@ -162,10 +162,10 @@ chessena.socketUrl=https://chessena-socket.onrender.com
 
 | Thành viên | Module app | Việc tiếp theo nên làm |
 |---|---|---|
-| A | `engine/`, `ui/screens/play/`, `ChessBoardView` | Hoàn tác nước đi, xin hoà, lưu / xem lại ván (PGN) |
+| A | `engine/`, `ui/screens/play/`, `ChessBoardView` | Xin hoà khi đấu máy, lưu ván đấu máy đang chơi dở |
 | B | `data/socket/`, `ui/screens/online/` | Thách đấu bạn bè theo tên, chọn thời gian ván, xem người khác đấu |
-| C | `data/remote/`, `auth/`, `profile/`, `ranking/` | Sửa hồ sơ, ảnh đại diện, xem lại ván đấu (cần lưu PGN ở backend) |
-| D | `puzzle/`, `learn/`, `settings/`, `home/` | Nạp thêm câu đố (Room DB), bạn bè + thách đấu, thông báo |
+| C | `data/remote/`, `auth/`, `profile/`, `ranking/` | Sửa hồ sơ, ảnh đại diện, biểu đồ Elo theo thời gian |
+| D | `puzzle/`, `learn/`, `settings/`, `home/` | Nạp câu đố từ server, bạn bè + thách đấu, thông báo |
 
 ## Kiểm thử
 

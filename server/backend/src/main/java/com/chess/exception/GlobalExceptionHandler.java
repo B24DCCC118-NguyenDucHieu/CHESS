@@ -31,6 +31,11 @@ public class GlobalExceptionHandler {
         return body(HttpStatus.BAD_REQUEST, msg);
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> illegalArgument(IllegalArgumentException e) {
+        return body(HttpStatus.BAD_REQUEST, e.getMessage() != null ? e.getMessage() : "Dữ liệu không hợp lệ");
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> unreadable(HttpMessageNotReadableException e) {
         return body(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không đúng định dạng");

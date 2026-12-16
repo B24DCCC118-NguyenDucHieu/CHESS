@@ -140,8 +140,8 @@ function callBackend(pathname, body, timeoutMs = 90000) {
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 /** Lưu kết quả trận + cập nhật Elo (server làm, không tin kết quả do client gửi); lỗi thì thử lại */
-async function saveMatchResult(white, black, result) {
-  const body = { whiteUsername: white, blackUsername: black, result };
+async function saveMatchResult(white, black, result, reason, moves) {
+  const body = { whiteUsername: white, blackUsername: black, result, reason, moves };
   let lastErr;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -191,7 +191,7 @@ function endGame(room, winnerColor, reason) {
     reason
   });
   const white = room.whiteUser, black = room.blackUser;
-  saveMatchResult(white, black, matchResult).then(saveInfo => {
+  saveMatchResult(white, black, matchResult, reason, room.engine.uciMoves.join(' ')).then(saveInfo => {
     io.to(room.id).emit('match_result', {
       winner: matchResult,
       winnerCode: matchResult,

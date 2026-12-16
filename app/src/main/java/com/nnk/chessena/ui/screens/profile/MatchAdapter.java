@@ -1,6 +1,7 @@
 package com.nnk.chessena.ui.screens.profile;
 
 import android.content.Context;
+import android.widget.Toast;
 import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -11,6 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.nnk.chessena.R;
+import com.nnk.chessena.ui.navigation.Navigator;
 import com.nnk.chessena.data.remote.MatchItem;
 import com.nnk.chessena.ui.theme.AppColors;
 
@@ -68,7 +70,16 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.ViewHolder> 
         h.dot.setBackgroundTintList(ColorStateList.valueOf(color));
         Context ctx = h.itemView.getContext();
         h.opponent.setText(ctx.getString(R.string.match_vs, opponent));
-        h.meta.setText(ctx.getString(R.string.match_meta, ctx.getString(iAmWhite ? R.string.color_white : R.string.color_black), playedAt));
+        boolean canReplay = m.moves != null && !m.moves.trim().isEmpty();
+        String meta = ctx.getString(R.string.match_meta, ctx.getString(iAmWhite ? R.string.color_white : R.string.color_black), playedAt);
+        h.meta.setText(canReplay ? ctx.getString(R.string.match_meta_replay, meta) : meta);
+        h.itemView.setOnClickListener(v -> {
+            if (canReplay) {
+                Navigator.openReplay(ctx, m, me);
+            } else {
+                Toast.makeText(ctx, R.string.replay_unavailable, Toast.LENGTH_SHORT).show();
+            }
+        });
         h.result.setText(label);
         h.result.setTextColor(color);
         h.elo.setText(ctx.getString(R.string.match_elo_change, String.valueOf(after), (delta >= 0 ? "+" : "") + delta));

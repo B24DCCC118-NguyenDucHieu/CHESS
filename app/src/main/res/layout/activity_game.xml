@@ -93,6 +93,10 @@
             layout="@layout/item_action" />
 
         <include
+            android:id="@+id/action_undo"
+            layout="@layout/item_action" />
+
+        <include
             android:id="@+id/action_hint"
             layout="@layout/item_action" />
 

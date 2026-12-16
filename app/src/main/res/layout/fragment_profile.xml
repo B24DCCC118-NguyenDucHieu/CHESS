@@ -214,11 +214,20 @@
                 android:nestedScrollingEnabled="false" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_logout"
+                android:id="@+id/btn_change_password"
                 style="@style/Widget.Chessena.SecondaryButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
+                android:text="@string/action_change_password"
+                app:icon="@drawable/ic_lock" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_logout"
+                style="@style/Widget.Chessena.SecondaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:text="@string/action_logout"
                 app:icon="@drawable/ic_logout" />
         </LinearLayout>

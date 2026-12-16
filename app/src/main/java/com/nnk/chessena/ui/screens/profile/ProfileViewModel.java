@@ -14,6 +14,7 @@ import com.nnk.chessena.data.ChessRepository;
 import com.nnk.chessena.data.local.Session;
 import com.nnk.chessena.data.remote.MatchItem;
 import com.nnk.chessena.data.remote.UserDto;
+import com.nnk.chessena.ui.components.Event;
 
 import java.util.List;
 import java.util.Locale;
@@ -23,6 +24,18 @@ public class ProfileViewModel extends AndroidViewModel {
 
     private final ChessRepository repo;
     private final MutableLiveData<ProfileUiState> state = new MutableLiveData<>(new ProfileUiState());
+    /** Kết quả đổi mật khẩu: success + thông báo */
+    private final MutableLiveData<Event<PasswordResult>> passwordResult = new MutableLiveData<>();
+
+    public static final class PasswordResult {
+        public final boolean success;
+        public final String message;
+
+        PasswordResult(boolean success, String message) {
+            this.success = success;
+            this.message = message;
+        }
+    }
     private final LiveData<Session> sessionLive;
     private final Observer<Session> sessionObserver = this::onSession;
 
@@ -98,6 +111,39 @@ public class ProfileViewModel extends AndroidViewModel {
         if (history != null) s.history = history;
         s.error = error;
         state.setValue(s);
+    }
+
+    public LiveData<Event<PasswordResult>> getPasswordResult() {
+        return passwordResult;
+    }
+
+    /** Kiểm tra dữ liệu đổi mật khẩu, trả về thông báo lỗi hoặc null nếu hợp lệ. */
+    public static String validatePasswordChange(String oldPassword, String newPassword, String confirm) {
+        if (oldPassword.isEmpty()) return "Vui lòng nhập mật khẩu hiện tại";
+        if (newPassword.length() < 6) return "Mật khẩu mới phải có ít nhất 6 ký tự";
+        if (newPassword.length() > 72) return "Mật khẩu mới dài tối đa 72 ký tự";
+        if (newPassword.equals(oldPassword)) return "Mật khẩu mới phải khác mật khẩu cũ";
+        if (!newPassword.equals(confirm)) return "Mật khẩu nhập lại không khớp";
+        return null;
+    }
+
+    public void changePassword(String oldPassword, String newPassword, String confirm) {
+        String err = validatePasswordChange(oldPassword, newPassword, confirm);
+        if (err != null) {
+            passwordResult.setValue(new Event<>(new PasswordResult(false, err)));
+            return;
+        }
+        repo.changePassword(oldPassword, newPassword, new ChessRepository.Callback<String>() {
+            @Override
+            public void onSuccess(String message) {
+                passwordResult.setValue(new Event<>(new PasswordResult(true, message)));
+            }
+
+            @Override
+            public void onError(String message) {
+                passwordResult.setValue(new Event<>(new PasswordResult(false, message)));
+            }
+        });
     }
 
     public void logout() {

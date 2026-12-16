@@ -25,7 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Logic ván cờ offline: đi quân, AI (chạy trên luồng nền), đồng hồ, gợi ý, đầu hàng.
+ * Logic ván cờ offline: đi quân, AI (chạy trên luồng nền), đồng hồ, gợi ý, hoàn tác, đầu hàng.
  * AI và gợi ý chạy bằng ExecutorService; kết quả đưa về luồng chính bằng Handler.
  */
 public class GameViewModel extends ViewModel {
@@ -44,10 +44,25 @@ public class GameViewModel extends ViewModel {
     /** Tăng lên mỗi khi huỷ lượt AI – kết quả AI cũ sẽ bị bỏ qua */
     private int aiGeneration = 0;
     private boolean cleared = false;
+    private boolean resigned = false;
 
     private final MutableLiveData<GameUiState> state = new MutableLiveData<>(new GameUiState());
     /** Phát âm thanh: true = ăn quân */
     private final MutableLiveData<Event<Boolean>> sound = new MutableLiveData<>();
+
+    /** Các nước đã đi (kể cả quân phong cấp) – dùng để hoàn tác bằng cách đi lại từ đầu. */
+    private final List<PlayedMove> played = new ArrayList<>();
+
+    private static final class PlayedMove {
+        final Square from;
+        final Square to;
+        char promotion; // 'q','r','b','n' hoặc 0 nếu không phong cấp
+
+        PlayedMove(Square from, Square to) {
+            this.from = from;
+            this.to = to;
+        }
+    }
 
     /** Người chơi đã đóng hộp thoại kết thúc ván (giữ lại khi Activity tạo lại). */
     public boolean gameOverDismissed = false;
@@ -96,6 +111,8 @@ public class GameViewModel extends ViewModel {
         cancelAi();
         stopClock();
         engine.reset();
+        played.clear();
+        resigned = false;
         whiteMillis = config.minutes * 60_000L;
         blackMillis = config.minutes * 60_000L;
         publish(null, Collections.emptyList(), null, false);
@@ -126,10 +143,12 @@ public class GameViewModel extends ViewModel {
         char mover = engine.getTurn();
         MoveResult res = engine.movePiece(from.r, from.c, to.r, to.c);
         if (!res.valid) return;
+        played.add(new PlayedMove(from, to));
         sound.setValue(new Event<>(res.captured != null && !res.captured.equals(ChessEngine.EMPTY)));
 
         if (res.promotionPos != null && config.mode == GameMode.AI && mover != playerColor) {
             engine.promote('q'); // AI luôn phong Hậu
+            played.get(played.size() - 1).promotion = 'q';
         }
         if (engine.getGameOver() != null) stopClock();
         publish(null, Collections.emptyList(), new Move(from, to), false);
@@ -138,6 +157,7 @@ public class GameViewModel extends ViewModel {
 
     public void onPromote(char piece) {
         if (engine.promote(piece)) {
+            if (!played.isEmpty()) played.get(played.size() - 1).promotion = piece;
             if (engine.getGameOver() != null) stopClock(); // phong cấp có thể gây chiếu hết / pat
             publish(null, Collections.emptyList(), current().lastMove, null);
             maybeAiMove();
@@ -191,9 +211,61 @@ public class GameViewModel extends ViewModel {
         char loser = config.mode == GameMode.AI ? playerColor : engine.getTurn();
         char winner = loser == 'w' ? 'b' : 'w';
         engine.endGame(winner, colorName(loser) + " xin thua");
+        resigned = true;
         cancelAi();
         stopClock();
         publish(null, Collections.emptyList(), current().lastMove, false);
+    }
+
+    /**
+     * Có hoàn tác được không: chưa đi nước nào, đang chọn quân phong cấp,
+     * hay ván đã kết thúc do hết giờ / đầu hàng thì không.
+     */
+    public boolean canUndo() {
+        if (engine.getPendingPromotion() != null) return false;
+        if (endedByClockOrResign()) return false;
+        return countToUndo() > 0;
+    }
+
+    /**
+     * Số nước cần lùi. 2 người: 1 nước. Đấu máy: lùi tới hết nước gần nhất của người chơi
+     * (thường là 2 nước: nước của máy + nước của mình), để lại đúng lượt người chơi.
+     */
+    private int countToUndo() {
+        int n = played.size();
+        if (config.mode == GameMode.LOCAL) return n == 0 ? 0 : 1;
+        for (int i = n - 1; i >= 0; i--) {
+            char mover = i % 2 == 0 ? 'w' : 'b'; // ván luôn bắt đầu từ thế cờ đầu, Trắng đi trước
+            if (mover == playerColor) return n - i;
+        }
+        return 0; // người chơi chưa đi nước nào (vd cầm Đen, máy mới đi nước đầu)
+    }
+
+    private boolean endedByClockOrResign() {
+        if (engine.getGameOver() == null) return false;
+        // ván kết thúc trên bàn cờ (chiếu hết / pat / hoà) thì vẫn cho lùi để xem lại / đi lại
+        boolean timedOut = config.minutes > 0 && (whiteMillis <= 0 || blackMillis <= 0);
+        return timedOut || resigned;
+    }
+
+    public void undo() {
+        if (!canUndo()) return;
+        int n = countToUndo();
+        cancelAi();
+        List<PlayedMove> keep = new ArrayList<>(played.subList(0, played.size() - n));
+        // đi lại từ đầu: engine tự tính lại bắt qua đường, quyền nhập thành, lặp thế, luật 50 nước
+        engine.reset();
+        played.clear();
+        for (PlayedMove m : keep) {
+            engine.movePiece(m.from.r, m.from.c, m.to.r, m.to.c);
+            if (m.promotion != 0) engine.promote(m.promotion);
+            played.add(m);
+        }
+        gameOverDismissed = false;
+        Move last = keep.isEmpty() ? null : new Move(keep.get(keep.size() - 1).from, keep.get(keep.size() - 1).to);
+        publish(null, Collections.emptyList(), last, false);
+        if (config.minutes > 0 && clockTask == null) startClock();
+        maybeAiMove();
     }
 
     public void flipBoard() {
@@ -271,6 +343,7 @@ public class GameViewModel extends ViewModel {
         s.checkSquare = check;
         s.playerColor = playerColor;
         s.flipped = flipped;
+        s.canUndo = canUndo();
         state.setValue(s);
     }
 

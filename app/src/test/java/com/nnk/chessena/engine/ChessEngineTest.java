@@ -96,7 +96,23 @@ public class ChessEngineTest {
                 assertTrue("Câu đố " + p.id + " sai ở nước " + m, r.valid);
                 if (r.promotionPos != null) e.promote('q');
             }
+            GameOver over = e.getGameOver();
+            if (p.description.toLowerCase().contains("chiếu hết")) {
+                // câu đố chiếu hết: kết thúc phải đúng là chiếu hết, bên giải thắng
+                assertNotNull("Câu đố " + p.id + " chưa chiếu hết", over);
+                assertFalse("Câu đố " + p.id + " lại thành hoà", over.isDraw());
+                assertEquals("Câu đố " + p.id + " sai bên thắng", p.sideToMove, over.winner);
+            } else {
+                // câu đố ăn quân: ván không được kết thúc (vd hoà vì thiếu quân sau khi ăn)
+                assertNull("Câu đố " + p.id + " kết thúc bất ngờ: " + (over != null ? over.message : ""), over);
+            }
         }
+    }
+
+    @Test
+    public void puzzleIdsAreUnique() {
+        java.util.Set<Integer> ids = new java.util.HashSet<>();
+        for (Puzzle p : Puzzles.PUZZLES) assertTrue("Trùng id câu đố " + p.id, ids.add(p.id));
     }
 
     // ------------------------------------------------------------------

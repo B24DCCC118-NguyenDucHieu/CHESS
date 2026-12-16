@@ -70,6 +70,7 @@ public class GameActivity extends BaseActivity {
         tvCheck = findViewById(R.id.tv_check);
 
         setupAction(R.id.action_new, R.drawable.ic_add, "Ván mới", () -> vm.newGame());
+        setupAction(R.id.action_undo, R.drawable.ic_undo, "Hoàn tác", () -> vm.undo());
         setupAction(R.id.action_hint, R.drawable.ic_lightbulb, "Gợi ý", () -> vm.showHint());
         setupAction(R.id.action_flip, R.drawable.ic_swap_vert, "Lật bàn", () -> vm.flipBoard());
         setupAction(R.id.action_resign, R.drawable.ic_flag, "Đầu hàng", () -> {
@@ -107,6 +108,10 @@ public class GameActivity extends BaseActivity {
         GameUiState s = state;
         if (s == null) return;
         boolean isAi = config.mode == GameMode.AI;
+
+        View undo = findViewById(R.id.action_undo);
+        undo.setEnabled(s.canUndo);
+        undo.setAlpha(s.canUndo ? 1f : 0.4f);
 
         if (moveAdapter.submit(s.moves) && !s.moves.isEmpty()) {
             movesView.smoothScrollToPosition(s.moves.size() - 1);

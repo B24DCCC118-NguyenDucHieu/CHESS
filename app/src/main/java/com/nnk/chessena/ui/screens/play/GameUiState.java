@@ -28,6 +28,7 @@ public class GameUiState {
     public Square checkSquare = null;
     public char playerColor = 'w';
     public boolean flipped = false;
+    public boolean canUndo = false;
 
     public GameUiState copy() {
         GameUiState s = new GameUiState();
@@ -49,6 +50,7 @@ public class GameUiState {
         s.checkSquare = checkSquare;
         s.playerColor = playerColor;
         s.flipped = flipped;
+        s.canUndo = canUndo;
         return s;
     }
 }

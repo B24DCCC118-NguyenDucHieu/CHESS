@@ -1,11 +1,14 @@
 package com.chess.controller;
 
+import com.chess.dto.ChangePasswordRequest;
 import com.chess.model.User;
 import com.chess.service.UserService;
 import com.chess.service.JwtService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -20,6 +23,13 @@ public class UserController {
 
     @Autowired
     private UserService userService;
+
+    /** Đổi mật khẩu của chính người đang đăng nhập (lấy tên từ JWT, không nhận từ client). */
+    @PostMapping("/change-password")
+    public Map<String, String> changePassword(Authentication auth, @Valid @RequestBody ChangePasswordRequest req) {
+        userService.changePassword(auth.getName(), req.getOldPassword(), req.getNewPassword());
+        return Map.of("message", "Đã đổi mật khẩu");
+    }
 
     @GetMapping("/me")
     public ResponseEntity<?> getMyInfo(@RequestHeader("Authorization") String authHeader) {

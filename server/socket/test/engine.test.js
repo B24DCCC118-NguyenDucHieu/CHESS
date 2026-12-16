@@ -227,6 +227,16 @@ const tests = {
     assert.strictEqual(e.gameOver && e.gameOver.reason, 'fifty');
   },
 
+  'ghi lại nước đi dạng UCI (kể cả phong cấp)': () => {
+    const e = new ChessEngine();
+    play(e, 'e2e4', 'e7e5', 'g1f3');
+    assert.deepStrictEqual(e.uciMoves, ['e2e4', 'e7e5', 'g1f3']);
+    const p = engineAt(emptyRows('a7', 'wp', 'b2', 'wp', 'h1', 'wk', 'h8', 'bk'), 'w');
+    p.movePiece(1, 0, 0, 0);
+    p.promote('n');
+    assert.deepStrictEqual(p.uciMoves, ['a7a8n']);
+  },
+
   'perft thế cờ ban đầu': () => {
     const e = new ChessEngine();
     assert.deepStrictEqual([1, 2, 3, 4].map(d => perft(e, d)), [20, 400, 8902, 197281]);
