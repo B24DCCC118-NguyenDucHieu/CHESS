@@ -8,11 +8,15 @@ const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const { ChessEngine } = require('./ChessEngine'); // JS file, CommonJS
 
+console.log(`Đang khởi động socket server (Node ${process.version})...`);
+
 const app = express();
 const server = http.createServer(app);
 
 // Kiểm tra server còn sống (Render health check, app đánh thức server khi mở)
 app.get(['/', '/health'], (req, res) => res.json({ status: 'ok' }));
+// Bản code đang chạy (Render tự đặt RENDER_GIT_COMMIT) – để kiểm tra deploy đã lên chưa
+app.get('/version', (req, res) => res.json({ commit: (process.env.RENDER_GIT_COMMIT || 'local').slice(0, 7), node: process.version }));
 
 const io = new Server(server, {
   cors: { origin: "http://localhost:3000", credentials: true },
@@ -498,4 +502,4 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3001;
-server.listen(PORT, () => console.log(`Server listening ${PORT}`));
+server.listen(PORT, '0.0.0.0', () => console.log(`Server listening ${PORT}`));
