@@ -2,8 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/bg">
+    android:layout_height="match_parent">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -137,6 +136,12 @@
         <Space
             android:layout_width="match_parent"
             android:layout_height="7dp" />
+
+        <!-- Chỉ hiện khi có ván offline đang chơi dở -->
+        <include
+            android:id="@+id/tile_resume"
+            layout="@layout/item_home_tile"
+            android:visibility="gone" />
 
         <include
             android:id="@+id/tile_bot"

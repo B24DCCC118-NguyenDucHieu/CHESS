@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.nnk.chessena.R;
@@ -26,9 +27,34 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.ViewHolder> 
     private String me;
 
     public void submit(List<MatchItem> items, String me) {
-        this.items = new ArrayList<>(items);
+        List<MatchItem> old = this.items;
+        List<MatchItem> fresh = new ArrayList<>(items);
+        boolean sameViewer = me != null ? me.equalsIgnoreCase(this.me) : this.me == null;
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return old.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return fresh.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int o, int n) {
+                return old.get(o).id == fresh.get(n).id;
+            }
+
+            @Override
+            public boolean areContentsTheSame(int o, int n) {
+                // một ván đã lưu thì không đổi nữa; chỉ cần vẽ lại khi đổi người xem
+                return sameViewer;
+            }
+        });
+        this.items = fresh;
         this.me = me;
-        notifyDataSetChanged();
+        diff.dispatchUpdatesTo(this);
     }
 
     @NonNull

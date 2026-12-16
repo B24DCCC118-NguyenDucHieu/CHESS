@@ -50,16 +50,19 @@ public class ChessRepository {
         this.session = session;
     }
 
-    public void login(String username, String password, Callback<UserDto> cb) {
-        Mapper<LoginResponse, UserDto> saveSession = res -> {
-            session.save(res.token, res.user.username);
-            return res.user;
-        };
-        execute(api.login(new LoginRequest(username.trim(), password)), saveSession, cb);
+    /** Lưu token + tên người dùng mà server trả về (dùng chung cho đăng nhập và đăng ký). */
+    private UserDto saveSession(LoginResponse res) {
+        session.save(res.token, res.user.username);
+        return res.user;
     }
 
+    public void login(String username, String password, Callback<UserDto> cb) {
+        execute(api.login(new LoginRequest(username.trim(), password)), this::saveSession, cb);
+    }
+
+    /** Đăng ký xong server trả luôn token, nên người dùng được đăng nhập ngay. */
     public void register(RegisterRequest req, Callback<UserDto> cb) {
-        execute(api.register(req), user -> user, cb);
+        execute(api.register(req), this::saveSession, cb);
     }
 
     public void me(Callback<UserDto> cb) {

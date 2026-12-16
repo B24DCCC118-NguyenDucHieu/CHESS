@@ -56,6 +56,13 @@ public final class Navigator {
         context.startActivity(i);
     }
 
+    /** Mở lại ván offline đang chơi dở (đã lưu trong SavedGameStore). */
+    public static void openSavedGame(Context context) {
+        Intent i = new Intent(context, GameActivity.class);
+        i.putExtra(GameConfig.EXTRA_RESUME, true);
+        context.startActivity(i);
+    }
+
     public static void openPuzzle(Context context, int index) {
         Intent i = new Intent(context, PuzzleActivity.class);
         i.putExtra(PuzzleActivity.EXTRA_INDEX, index);

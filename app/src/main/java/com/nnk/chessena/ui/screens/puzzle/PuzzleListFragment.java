@@ -16,11 +16,16 @@ import com.nnk.chessena.R;
 import com.nnk.chessena.data.local.PuzzleProgressStore;
 import com.nnk.chessena.ui.navigation.Navigator;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /** Danh sách câu đố */
 public class PuzzleListFragment extends Fragment {
 
     private PuzzleProgressStore progress;
     private PuzzleAdapter adapter;
+    /** Các câu đã giải lúc vẽ danh sách gần nhất */
+    private Set<Integer> shownSolved = new HashSet<>();
 
     public PuzzleListFragment() {
         super(R.layout.fragment_puzzle_list);
@@ -31,6 +36,7 @@ public class PuzzleListFragment extends Fragment {
         RecyclerView rv = view.findViewById(R.id.rv_puzzles);
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
         progress = new PuzzleProgressStore(requireContext());
+        shownSolved = progress.solvedIds();
         adapter = new PuzzleAdapter();
         rv.setAdapter(adapter);
     }
@@ -38,8 +44,14 @@ public class PuzzleListFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        // quay lại từ màn giải đố: cập nhật dấu đã giải
-        if (adapter != null) adapter.notifyDataSetChanged();
+        // quay lại từ màn giải đố: chỉ vẽ lại những câu vừa được giải
+        if (adapter == null) return;
+        Set<Integer> now = progress.solvedIds();
+        for (int i = 0; i < Puzzles.PUZZLES.size(); i++) {
+            int id = Puzzles.PUZZLES.get(i).id;
+            if (now.contains(id) != shownSolved.contains(id)) adapter.notifyItemChanged(i);
+        }
+        shownSolved = now;
     }
 
     private class PuzzleAdapter extends RecyclerView.Adapter<PuzzleAdapter.ViewHolder> {

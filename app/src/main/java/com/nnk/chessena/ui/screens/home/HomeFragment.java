@@ -12,6 +12,8 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.nnk.chessena.MainActivity;
 import com.nnk.chessena.R;
+import com.nnk.chessena.data.local.SavedGameStore;
+import com.nnk.chessena.engine.Difficulty;
 import com.nnk.chessena.ui.components.GameWidgets;
 import com.nnk.chessena.ui.navigation.Navigator;
 import com.nnk.chessena.ui.screens.play.GameMode;
@@ -30,6 +32,7 @@ public class HomeFragment extends Fragment {
     private View statPlayed;
     private View statWins;
     private View statRate;
+    private View tileResume;
 
     public HomeFragment() {
         super(R.layout.fragment_home);
@@ -54,6 +57,10 @@ public class HomeFragment extends Fragment {
         userChip.setOnClickListener(v -> selectTab(R.id.nav_profile));
         view.findViewById(R.id.card_online).setOnClickListener(v -> Navigator.openPlayOnline(requireContext()));
 
+        tileResume = view.findViewById(R.id.tile_resume);
+        setupTile(tileResume, R.drawable.ic_play_arrow, getString(R.string.home_resume_title), "",
+                () -> Navigator.openSavedGame(requireContext()));
+
         setupTile(view.findViewById(R.id.tile_bot), R.drawable.ic_smart_toy, "Chơi với máy", "5 mức độ • AI negamax",
                 () -> Navigator.openSetup(requireContext(), GameMode.AI));
         setupTile(view.findViewById(R.id.tile_local), R.drawable.ic_groups, "Hai người chơi", "Chơi chung một điện thoại",
@@ -64,6 +71,32 @@ public class HomeFragment extends Fragment {
                 () -> selectTab(R.id.nav_learn));
 
         vm.getState().observe(getViewLifecycleOwner(), this::render);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        renderSavedGame(); // vừa chơi xong / thoát giữa ván thì cập nhật lại thẻ "Tiếp tục"
+    }
+
+    private void renderSavedGame() {
+        SavedGameStore.SavedGame g = new SavedGameStore(requireContext()).load();
+        tileResume.setVisibility(g != null ? View.VISIBLE : View.GONE);
+        if (g == null) return;
+        String what;
+        if ("LOCAL".equals(g.mode)) {
+            what = getString(R.string.home_resume_local);
+        } else {
+            String level;
+            try {
+                level = Difficulty.valueOf(g.difficulty).label;
+            } catch (IllegalArgumentException e) {
+                level = "?";
+            }
+            what = getString(R.string.home_resume_ai, level);
+        }
+        ((TextView) tileResume.findViewById(R.id.tv_subtitle))
+                .setText(getString(R.string.home_resume_subtitle, what, g.moveCount()));
     }
 
     private void selectTab(int id) {

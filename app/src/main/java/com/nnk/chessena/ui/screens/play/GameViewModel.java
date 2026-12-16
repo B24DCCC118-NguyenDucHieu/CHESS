@@ -9,6 +9,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.nnk.chessena.data.local.SavedGameStore;
 import com.nnk.chessena.engine.ChessAI;
 import com.nnk.chessena.engine.ChessEngine;
 import com.nnk.chessena.engine.Difficulty;
@@ -16,6 +17,7 @@ import com.nnk.chessena.engine.Move;
 import com.nnk.chessena.engine.MoveResult;
 import com.nnk.chessena.engine.Square;
 import com.nnk.chessena.ui.components.Event;
+import com.nnk.chessena.ui.screens.puzzle.Puzzles;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,6 +33,9 @@ import java.util.concurrent.Executors;
 public class GameViewModel extends ViewModel {
 
     private final GameConfig config;
+    private final SavedGameStore store;
+    /** Ván này đang nằm trong bộ nhớ lưu (đã lưu ít nhất một lần, hoặc được mở lại từ đó). */
+    private boolean ownsSave = false;
     private final ChessEngine engine = new ChessEngine();
     private final char playerColor;
 
@@ -67,25 +72,32 @@ public class GameViewModel extends ViewModel {
     /** Người chơi đã đóng hộp thoại kết thúc ván (giữ lại khi Activity tạo lại). */
     public boolean gameOverDismissed = false;
 
-    public GameViewModel(GameConfig config) {
+    /**
+     * @param store nơi lưu ván dở (null = không lưu, dùng trong test)
+     * @param saved ván cần mở lại, hoặc null để bắt đầu ván mới
+     */
+    public GameViewModel(GameConfig config, SavedGameStore store, SavedGameStore.SavedGame saved) {
         this.config = config;
-        this.playerColor = config.playerColor == 'r'
-                ? (new Random().nextBoolean() ? 'w' : 'b')
+        this.store = store;
+        this.playerColor = saved != null ? saved.playerColor
+                : config.playerColor == 'r' ? (new Random().nextBoolean() ? 'w' : 'b')
                 : config.playerColor;
         this.whiteMillis = config.minutes * 60_000L;
         this.blackMillis = config.minutes * 60_000L;
         this.flipped = config.mode == GameMode.AI && playerColor == 'b';
-        newGame();
+        if (saved != null) restore(saved);
+        else startGame();
     }
 
     /** Factory để ViewModelProvider tạo GameViewModel có tham số config. */
-    public static ViewModelProvider.Factory factory(GameConfig config) {
+    public static ViewModelProvider.Factory factory(GameConfig config, SavedGameStore store,
+                                                    SavedGameStore.SavedGame saved) {
         return new ViewModelProvider.Factory() {
             @NonNull
             @Override
             @SuppressWarnings("unchecked")
             public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
-                return (T) new GameViewModel(config);
+                return (T) new GameViewModel(config, store, saved);
             }
         };
     }
@@ -107,7 +119,14 @@ public class GameViewModel extends ViewModel {
         return s != null ? s : new GameUiState();
     }
 
+    /** Nút "Ván mới" / "Chơi lại": bỏ ván đang lưu rồi bắt đầu lại. */
     public void newGame() {
+        if (store != null && ownsSave) store.clear();
+        ownsSave = false;
+        startGame();
+    }
+
+    private void startGame() {
         cancelAi();
         stopClock();
         engine.reset();
@@ -118,6 +137,61 @@ public class GameViewModel extends ViewModel {
         publish(null, Collections.emptyList(), null, false);
         if (config.minutes > 0) startClock();
         maybeAiMove();
+    }
+
+    /** Mở lại ván đã lưu: đi lại toàn bộ nước từ thế cờ đầu, khôi phục đồng hồ và hướng bàn. */
+    private void restore(SavedGameStore.SavedGame saved) {
+        ownsSave = true;
+        engine.reset();
+        played.clear();
+        Move last = null;
+        for (String uci : saved.moves.trim().split("\\s+")) {
+            if (uci.length() < 4) break;
+            Move m = Puzzles.parseUci(uci);
+            MoveResult r = engine.movePiece(m.from.r, m.from.c, m.to.r, m.to.c);
+            if (!r.valid) break; // dữ liệu hỏng: giữ tới nước hợp lệ cuối cùng
+            PlayedMove pm = new PlayedMove(m.from, m.to);
+            if (r.promotionPos != null && uci.length() > 4) {
+                engine.promote(uci.charAt(4));
+                pm.promotion = uci.charAt(4);
+            }
+            played.add(pm);
+            last = m;
+        }
+        if (config.minutes > 0) {
+            whiteMillis = Math.max(1, saved.whiteMillis);
+            blackMillis = Math.max(1, saved.blackMillis);
+        }
+        flipped = saved.flipped;
+        publish(null, Collections.emptyList(), last, false);
+        if (config.minutes > 0 && engine.getGameOver() == null) startClock();
+        if (engine.getPendingPromotion() == null) maybeAiMove();
+    }
+
+    /**
+     * Ghi ván hiện tại vào bộ nhớ: ván đang dở thì lưu, ván đã kết thúc thì xoá.
+     * Gọi sau mỗi nước đi và khi rời màn hình (để lưu cả thời gian còn lại trên đồng hồ).
+     */
+    public void persist() {
+        if (store == null) return;
+        if (engine.getGameOver() != null || played.isEmpty()) {
+            if (ownsSave) store.clear();
+            ownsSave = false;
+            return;
+        }
+        StringBuilder moves = new StringBuilder();
+        for (PlayedMove m : played) {
+            if (moves.length() > 0) moves.append(' ');
+            moves.append(uci(m.from)).append(uci(m.to));
+            if (m.promotion != 0) moves.append(m.promotion);
+        }
+        store.save(new SavedGameStore.SavedGame(config.mode.name(), config.difficulty.name(), playerColor,
+                config.minutes, moves.toString(), whiteMillis, blackMillis, flipped));
+        ownsSave = true;
+    }
+
+    private static String uci(Square s) {
+        return "" + (char) ('a' + s.c) + (char) ('0' + 8 - s.r);
     }
 
     private boolean isHumanTurn() {
@@ -345,6 +419,7 @@ public class GameViewModel extends ViewModel {
         s.flipped = flipped;
         s.canUndo = canUndo();
         state.setValue(s);
+        if (selected == null) persist(); // chọn quân không đổi thế cờ nên khỏi lưu
     }
 
     @Override

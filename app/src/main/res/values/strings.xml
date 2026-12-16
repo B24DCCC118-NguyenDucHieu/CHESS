@@ -91,4 +91,8 @@
     <string name="setup_difficulty">Mức độ</string>
     <string name="setup_my_color">Tôi cầm quân</string>
     <string name="setup_time_control">Thời gian mỗi bên</string>
+    <string name="home_resume_title">Tiếp tục ván đang chơi</string>
+    <string name="home_resume_ai">Đấu máy (%1$s)</string>
+    <string name="home_resume_local">Hai người chơi</string>
+    <string name="home_resume_subtitle">%1$s • %2$d nước đã đi</string>
 </resources>

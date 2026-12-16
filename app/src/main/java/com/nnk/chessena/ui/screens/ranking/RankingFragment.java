@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -100,9 +101,41 @@ public class RankingFragment extends Fragment {
         private String me;
 
         void submit(List<RankingItem> items, String me) {
-            this.items = new ArrayList<>(items);
+            List<RankingItem> old = this.items;
+            List<RankingItem> fresh = new ArrayList<>(items);
+            String oldMe = this.me;
+            DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+                @Override
+                public int getOldListSize() {
+                    return old.size();
+                }
+
+                @Override
+                public int getNewListSize() {
+                    return fresh.size();
+                }
+
+                @Override
+                public boolean areItemsTheSame(int o, int n) {
+                    return old.get(o).id == fresh.get(n).id;
+                }
+
+                @Override
+                public boolean areContentsTheSame(int o, int n) {
+                    RankingItem a = old.get(o);
+                    RankingItem b = fresh.get(n);
+                    // vị trí quyết định huy chương / số thứ hạng nên đổi chỗ cũng phải vẽ lại
+                    return o == n && Math.round(a.elo) == Math.round(b.elo)
+                            && isMe(a, oldMe) == isMe(b, me);
+                }
+            });
+            this.items = fresh;
             this.me = me;
-            notifyDataSetChanged();
+            diff.dispatchUpdatesTo(this);
+        }
+
+        private static boolean isMe(RankingItem item, String me) {
+            return item.username != null && item.username.equalsIgnoreCase(me);
         }
 
         @NonNull

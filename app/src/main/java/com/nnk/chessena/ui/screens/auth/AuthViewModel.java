@@ -70,7 +70,7 @@ public class AuthViewModel extends AndroidViewModel {
         repo.register(req, new ChessRepository.Callback<UserDto>() {
             @Override
             public void onSuccess(UserDto data) {
-                state.setValue(AuthUiState.success("Đăng ký thành công! Hãy đăng nhập."));
+                state.setValue(AuthUiState.success("Đăng ký thành công! Chào mừng " + data.username + "."));
             }
 
             @Override

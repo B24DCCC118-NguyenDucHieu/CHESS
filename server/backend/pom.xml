@@ -87,6 +87,13 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Test: JUnit 5 + Mockito + AssertJ (chạy: mvn test) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- Tomcat Embed Core -->
         <dependency>
             <groupId>org.apache.tomcat.embed</groupId>

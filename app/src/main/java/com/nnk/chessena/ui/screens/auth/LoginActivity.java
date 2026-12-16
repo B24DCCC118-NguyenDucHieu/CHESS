@@ -7,6 +7,7 @@ import android.text.TextWatcher;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -26,11 +27,14 @@ public class LoginActivity extends BaseActivity {
     private View btnLogin;
     private boolean finished = false;
 
-    /** Mở màn đăng ký; đăng ký xong quay lại đây kèm thông báo "Đăng ký thành công". */
+    /** Mở màn đăng ký; đăng ký xong là đã đăng nhập nên đóng luôn màn này. */
     private final ActivityResultLauncher<Intent> registerLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
-                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                    showInfo(result.getData().getStringExtra(EXTRA_INFO));
+                if (result.getResultCode() == RESULT_OK) {
+                    String info = result.getData() != null ? result.getData().getStringExtra(EXTRA_INFO) : null;
+                    if (info != null) Toast.makeText(this, info, Toast.LENGTH_LONG).show();
+                    finished = true;
+                    finish();
                 }
             });
 

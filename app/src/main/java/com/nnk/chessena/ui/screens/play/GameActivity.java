@@ -14,6 +14,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.nnk.chessena.ChessenaApp;
 import com.nnk.chessena.R;
 import com.nnk.chessena.data.local.AppSettings;
+import com.nnk.chessena.data.local.SavedGameStore;
 import com.nnk.chessena.engine.GameOver;
 import com.nnk.chessena.ui.components.ChessBoardView;
 import com.nnk.chessena.ui.components.GameWidgets;
@@ -50,8 +51,16 @@ public class GameActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_game);
 
-        config = GameConfig.fromIntent(getIntent());
-        vm = new ViewModelProvider(this, GameViewModel.factory(config)).get(GameViewModel.class);
+        SavedGameStore store = new SavedGameStore(this);
+        SavedGameStore.SavedGame saved = null;
+        config = null;
+        if (getIntent().getBooleanExtra(GameConfig.EXTRA_RESUME, false)) {
+            saved = store.load();
+            if (saved != null) config = GameConfig.fromSaved(saved);
+            if (config == null) saved = null; // dữ liệu hỏng → bắt đầu ván mới
+        }
+        if (config == null) config = GameConfig.fromIntent(getIntent());
+        vm = new ViewModelProvider(this, GameViewModel.factory(config, store, saved)).get(GameViewModel.class);
         boolean isAi = config.mode == GameMode.AI;
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
@@ -200,6 +209,12 @@ public class GameActivity extends BaseActivity {
                     gameOverDialog = null;
                     vm.gameOverDismissed = true;
                 });
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        vm.persist(); // lưu cả thời gian còn lại trên đồng hồ
     }
 
     @Override

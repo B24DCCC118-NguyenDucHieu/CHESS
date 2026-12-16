@@ -2,6 +2,7 @@ package com.nnk.chessena.ui.screens.play;
 
 import android.content.Intent;
 
+import com.nnk.chessena.data.local.SavedGameStore;
 import com.nnk.chessena.engine.Difficulty;
 
 /** Cấu hình một ván offline (đấu máy hoặc 2 người), truyền giữa các màn hình qua Intent. */
@@ -10,6 +11,8 @@ public final class GameConfig {
     private static final String EXTRA_DIFFICULTY = "game_difficulty";
     private static final String EXTRA_COLOR = "game_color";
     private static final String EXTRA_MINUTES = "game_minutes";
+    /** true = mở lại ván đã lưu thay vì bắt đầu ván mới */
+    public static final String EXTRA_RESUME = "game_resume";
 
     public final GameMode mode;
     public final Difficulty difficulty;
@@ -30,6 +33,15 @@ public final class GameConfig {
         intent.putExtra(EXTRA_DIFFICULTY, difficulty.name());
         intent.putExtra(EXTRA_COLOR, playerColor);
         intent.putExtra(EXTRA_MINUTES, minutes);
+    }
+
+    /** Cấu hình của ván đã lưu; null nếu dữ liệu hỏng (vd đổi tên enum giữa các phiên bản). */
+    public static GameConfig fromSaved(SavedGameStore.SavedGame g) {
+        try {
+            return new GameConfig(GameMode.valueOf(g.mode), Difficulty.valueOf(g.difficulty), g.playerColor, g.minutes);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     public static GameConfig fromIntent(Intent intent) {

@@ -25,8 +25,19 @@ public class MoveListAdapter extends RecyclerView.Adapter<MoveListAdapter.ViewHo
     /** @return true nếu danh sách thay đổi (để màn hình cuộn tới nước mới nhất). */
     public boolean submit(List<MoveRecord> newMoves) {
         if (newMoves.equals(moves)) return false;
+        List<MoveRecord> old = moves;
         moves = new ArrayList<>(newMoves);
-        notifyDataSetChanged();
+        int n = old.size();
+        int m = moves.size();
+        int same = 0; // số nước giống nhau ở đầu danh sách (thường là tất cả trừ nước vừa đi)
+        while (same < Math.min(n, m) && old.get(same).equals(moves.get(same))) same++;
+        // chỉ vẽ lại phần thay đổi thay vì cả danh sách
+        if (same < Math.min(n, m)) notifyItemRangeChanged(same, Math.min(n, m) - same);
+        if (m > n) notifyItemRangeInserted(n, m - n);
+        else if (m < n) notifyItemRangeRemoved(m, n - m);
+        // nước cuối được in đậm: bỏ đậm ở nước cuối cũ, in đậm nước cuối mới
+        if (n > 0 && n - 1 < same && n - 1 < m) notifyItemChanged(n - 1);
+        if (m > 0 && m - 1 < same) notifyItemChanged(m - 1);
         return true;
     }
 
