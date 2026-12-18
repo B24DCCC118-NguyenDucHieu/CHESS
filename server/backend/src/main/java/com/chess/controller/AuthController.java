@@ -47,8 +47,6 @@ public class AuthController {
         User saved = userService.register(req);
         String token = jwtService.generateToken(saved.getUsername());
 
-        saved.setPassword((String) null); // tránh lỗi nulltype
-
         Map<String, Object> res = new HashMap<>();
         res.put("token", token);
         res.put("user", saved);
@@ -71,7 +69,6 @@ public class AuthController {
         return userService.login(username, password)
                 .map(u -> {
                     loginAttempts.onSuccess(username, ip);
-                    u.setPassword((String) null);
 
                     Map<String, Object> res = new HashMap<>();
                     res.put("token", jwtService.generateToken(u.getUsername()));

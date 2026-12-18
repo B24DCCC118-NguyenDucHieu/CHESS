@@ -17,6 +17,7 @@ public class SavedGameStore {
     private static final String WHITE_MILLIS = "white_millis";
     private static final String BLACK_MILLIS = "black_millis";
     private static final String FLIPPED = "flipped";
+    private static final String GAME_ID = "game_id";
 
     /** Dữ liệu một ván đã lưu. moves là chuỗi nước đi dạng UCI cách nhau bởi dấu cách ("e2e4 e7e5 a7a8q"). */
     public static final class SavedGame {
@@ -29,9 +30,11 @@ public class SavedGameStore {
         public final long whiteMillis;
         public final long blackMillis;
         public final boolean flipped;
+        /** Mã ngẫu nhiên của ván, để nhận ra đúng ván khi Android tạo lại màn hình */
+        public final long gameId;
 
         public SavedGame(String mode, String difficulty, char playerColor, int minutes, String moves,
-                         long whiteMillis, long blackMillis, boolean flipped) {
+                         long whiteMillis, long blackMillis, boolean flipped, long gameId) {
             this.mode = mode;
             this.difficulty = difficulty;
             this.playerColor = playerColor;
@@ -40,6 +43,7 @@ public class SavedGameStore {
             this.whiteMillis = whiteMillis;
             this.blackMillis = blackMillis;
             this.flipped = flipped;
+            this.gameId = gameId;
         }
 
         public int moveCount() {
@@ -64,6 +68,7 @@ public class SavedGameStore {
                 .putLong(WHITE_MILLIS, g.whiteMillis)
                 .putLong(BLACK_MILLIS, g.blackMillis)
                 .putBoolean(FLIPPED, g.flipped)
+                .putLong(GAME_ID, g.gameId)
                 .apply();
     }
 
@@ -81,7 +86,8 @@ public class SavedGameStore {
                 moves,
                 prefs.getLong(WHITE_MILLIS, 0),
                 prefs.getLong(BLACK_MILLIS, 0),
-                prefs.getBoolean(FLIPPED, false)
+                prefs.getBoolean(FLIPPED, false),
+                prefs.getLong(GAME_ID, 0)
         );
     }
 

@@ -1,5 +1,6 @@
 package com.chess.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -16,7 +17,10 @@ public class User {
     @Column(unique=true, nullable=false)
     private String email;
 
+    /** Mã băm BCrypt: không bao giờ gửi ra JSON hay ghi vào log */
     @Column(nullable=false)
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @ToString.Exclude
     private String password;
 
     private String nationality;

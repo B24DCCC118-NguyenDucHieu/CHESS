@@ -5,6 +5,7 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -28,6 +29,8 @@ import java.util.Collections;
 
 /** Bàn cờ offline: chơi với máy hoặc hai người chơi chung một máy. */
 public class GameActivity extends BaseActivity {
+
+    private static final String STATE_GAME_ID = "game_id";
 
     private GameViewModel vm;
     private GameConfig config;
@@ -56,9 +59,14 @@ public class GameActivity extends BaseActivity {
         config = null;
         if (getIntent().getBooleanExtra(GameConfig.EXTRA_RESUME, false)) {
             saved = store.load();
-            if (saved != null) config = GameConfig.fromSaved(saved);
-            if (config == null) saved = null; // dữ liệu hỏng → bắt đầu ván mới
+        } else if (savedInstanceState != null && savedInstanceState.containsKey(STATE_GAME_ID)) {
+            // Android đã tắt app khi chạy nền rồi tạo lại màn này: mở lại đúng ván đang chơi
+            // (chỉ khi ván đó đã được lưu, tức là đã có ít nhất một nước đi)
+            SavedGameStore.SavedGame s = store.load();
+            if (s != null && s.gameId == savedInstanceState.getLong(STATE_GAME_ID)) saved = s;
         }
+        if (saved != null) config = GameConfig.fromSaved(saved);
+        if (config == null) saved = null; // dữ liệu hỏng → bắt đầu ván mới
         if (config == null) config = GameConfig.fromIntent(getIntent());
         vm = new ViewModelProvider(this, GameViewModel.factory(config, store, saved)).get(GameViewModel.class);
         boolean isAi = config.mode == GameMode.AI;
@@ -212,9 +220,22 @@ public class GameActivity extends BaseActivity {
     }
 
     @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putLong(STATE_GAME_ID, vm.getGameId());
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        vm.pauseClock();
         vm.persist(); // lưu cả thời gian còn lại trên đồng hồ
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        vm.resumeClock();
     }
 
     @Override

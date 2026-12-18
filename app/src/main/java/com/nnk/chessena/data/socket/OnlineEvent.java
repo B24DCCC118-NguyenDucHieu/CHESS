@@ -135,7 +135,7 @@ public abstract class OnlineEvent {
 
     public static final class GameOverEvent extends OnlineEvent {
         public final String winner;
-        /** king | resign | timeout | abandon | draw (null với server cũ) */
+        /** checkmate | stalemate | insufficient | fifty | repetition | resign | timeout | abandon | draw */
         public final String reason;
 
         public GameOverEvent(String winner, String reason) {

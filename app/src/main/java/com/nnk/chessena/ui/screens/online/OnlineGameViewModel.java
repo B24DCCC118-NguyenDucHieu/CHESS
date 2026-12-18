@@ -308,7 +308,7 @@ public class OnlineGameViewModel extends AndroidViewModel {
         else if (iWon) s.resultTitle = "Bạn thắng!";
         else s.resultTitle = "Bạn thua";
 
-        String reason = e.reason != null ? e.reason : "king";
+        String reason = e.reason != null ? e.reason : "checkmate";
         switch (reason) {
             case "resign":
                 s.resultMessage = iWon ? "Đối thủ đã đầu hàng" : "Bạn đã đầu hàng";

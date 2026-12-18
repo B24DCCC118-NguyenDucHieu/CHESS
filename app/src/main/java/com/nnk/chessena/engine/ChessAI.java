@@ -14,6 +14,8 @@ public final class ChessAI {
 
     private static final int INF = 999_999;
     private static final int MATE_SCORE = 100_000;
+    /** Nhiễu ngẫu nhiên cộng vào điểm ở gốc (±4) để AI không đi lặp lại y hệt */
+    private static final int NOISE_RANGE = 8;
 
     private static int pieceValue(char piece) {
         switch (piece) {
@@ -108,27 +110,37 @@ public final class ChessAI {
     private static final class Candidate {
         final Square from;
         final Square to;
-        final boolean isCapture;
+        /** Điểm sắp xếp: ăn quân giá trị cao bằng quân giá trị thấp được thử trước (MVV-LVA) */
+        final int order;
 
-        Candidate(Square from, Square to, boolean isCapture) {
+        Candidate(Square from, Square to, int order) {
             this.from = from;
             this.to = to;
-            this.isCapture = isCapture;
+            this.order = order;
         }
     }
 
-    /** Mọi nước đi hợp lệ của bên đang tới lượt, nước ăn quân xếp trước để alpha-beta cắt tỉa tốt hơn. */
+    /**
+     * Mọi nước đi hợp lệ của bên đang tới lượt. Nước ăn quân xếp trước, ăn quân càng giá trị bằng
+     * quân càng rẻ càng lên đầu (MVV-LVA), phong cấp cũng được ưu tiên – để alpha-beta cắt tỉa sớm.
+     */
     private static List<Candidate> generate(ChessEngine engine) {
         String[][] board = engine.getBoard();
         List<Move> legal = engine.allMovesFor(engine.getTurn());
         List<Candidate> moves = new ArrayList<>(legal.size());
         for (Move m : legal) {
-            boolean pawn = board[m.from.r][m.from.c].charAt(1) == 'p';
-            boolean capture = !board[m.to.r][m.to.c].equals(ChessEngine.EMPTY)
-                    || (pawn && m.from.c != m.to.c); // bắt Tốt qua đường
-            moves.add(new Candidate(m.from, m.to, capture));
+            char mover = board[m.from.r][m.from.c].charAt(1);
+            String target = board[m.to.r][m.to.c];
+            int order = 0;
+            if (!target.equals(ChessEngine.EMPTY)) {
+                order = 10 * pieceValue(target.charAt(1)) - pieceValue(mover) + 100_000;
+            } else if (mover == 'p' && m.from.c != m.to.c) {
+                order = 10 * pieceValue('p') - pieceValue('p') + 100_000; // bắt Tốt qua đường
+            }
+            if (mover == 'p' && (m.to.r == 0 || m.to.r == 7)) order += 9 * pieceValue('q'); // phong cấp
+            moves.add(new Candidate(m.from, m.to, order));
         }
-        moves.sort((a, b) -> Boolean.compare(b.isCapture, a.isCapture)); // sort ổn định
+        moves.sort((a, b) -> Integer.compare(b.order, a.order)); // sort ổn định
         return moves;
     }
 
@@ -178,15 +190,21 @@ public final class ChessAI {
         if (all.isEmpty()) return null;
 
         double bestScore = Double.NEGATIVE_INFINITY;
+        int bestRaw = -INF; // điểm thật cao nhất đã thấy (chưa cộng nhiễu)
         Candidate best = all.get(random.nextInt(all.size()));
         for (Candidate cand : all) {
             engine.pushSnapshot();
             engine.applyMoveSilent(cand.from.r, cand.from.c, cand.to.r, cand.to.c);
-            double score = -negamax(engine, difficulty.depth - 1, -INF, INF);
+            // Nhiễu tối đa ±4 nên nước kém nước tốt nhất hơn 8 điểm không thể được chọn:
+            // chỉ cần biết "nó tệ hơn ngưỡng" chứ không cần điểm chính xác → cắt tỉa ngay ở gốc.
+            int alpha = bestRaw == -INF ? -INF : bestRaw - NOISE_RANGE;
+            int score = -negamax(engine, difficulty.depth - 1, -INF, -alpha);
             engine.popSnapshot();
+            if (score <= alpha) continue;
+            bestRaw = Math.max(bestRaw, score);
             // nhiễu chỉ áp dụng cho thế cờ thường; điểm chiếu hết giữ nguyên để luôn chọn nước chiếu hết nhanh nhất
             boolean mateScore = Math.abs(score) >= MATE_SCORE / 2;
-            double adjusted = mateScore ? score : score + (random.nextDouble() * 8 - 4);
+            double adjusted = mateScore ? score : score + (random.nextDouble() * NOISE_RANGE - NOISE_RANGE / 2.0);
             if (adjusted > bestScore) {
                 bestScore = adjusted;
                 best = cand;

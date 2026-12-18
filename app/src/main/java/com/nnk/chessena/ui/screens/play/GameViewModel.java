@@ -36,6 +36,8 @@ public class GameViewModel extends ViewModel {
     private final SavedGameStore store;
     /** Ván này đang nằm trong bộ nhớ lưu (đã lưu ít nhất một lần, hoặc được mở lại từ đó). */
     private boolean ownsSave = false;
+    /** Mã của ván hiện tại (đổi mỗi khi bắt đầu ván mới) */
+    private long gameId;
     private final ChessEngine engine = new ChessEngine();
     private final char playerColor;
 
@@ -102,6 +104,10 @@ public class GameViewModel extends ViewModel {
         };
     }
 
+    public long getGameId() {
+        return gameId;
+    }
+
     public GameConfig getConfig() {
         return config;
     }
@@ -127,6 +133,7 @@ public class GameViewModel extends ViewModel {
     }
 
     private void startGame() {
+        gameId = new Random().nextLong();
         cancelAi();
         stopClock();
         engine.reset();
@@ -142,6 +149,7 @@ public class GameViewModel extends ViewModel {
     /** Mở lại ván đã lưu: đi lại toàn bộ nước từ thế cờ đầu, khôi phục đồng hồ và hướng bàn. */
     private void restore(SavedGameStore.SavedGame saved) {
         ownsSave = true;
+        gameId = saved.gameId;
         engine.reset();
         played.clear();
         Move last = null;
@@ -186,7 +194,7 @@ public class GameViewModel extends ViewModel {
             if (m.promotion != 0) moves.append(m.promotion);
         }
         store.save(new SavedGameStore.SavedGame(config.mode.name(), config.difficulty.name(), playerColor,
-                config.minutes, moves.toString(), whiteMillis, blackMillis, flipped));
+                config.minutes, moves.toString(), whiteMillis, blackMillis, flipped, gameId));
         ownsSave = true;
     }
 
@@ -351,6 +359,16 @@ public class GameViewModel extends ViewModel {
 
     private void cancelAi() {
         aiGeneration++;
+    }
+
+    /** Rời màn hình (chuyển app, tắt màn hình): dừng đồng hồ để không bị thua vì hết giờ khi không chơi. */
+    public void pauseClock() {
+        stopClock();
+    }
+
+    /** Quay lại màn hình: chạy tiếp đồng hồ nếu ván có giới hạn thời gian và chưa kết thúc. */
+    public void resumeClock() {
+        if (config.minutes > 0 && engine.getGameOver() == null && clockTask == null) startClock();
     }
 
     private void startClock() {
