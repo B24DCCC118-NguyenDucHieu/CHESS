@@ -97,7 +97,7 @@ public class ChessEngineTest {
                 if (r.promotionPos != null) e.promote('q');
             }
             GameOver over = e.getGameOver();
-            if (p.description.toLowerCase().contains("chiếu hết")) {
+            if (p.mate) {
                 // câu đố chiếu hết: kết thúc phải đúng là chiếu hết, bên giải thắng
                 assertNotNull("Câu đố " + p.id + " chưa chiếu hết", over);
                 assertFalse("Câu đố " + p.id + " lại thành hoà", over.isDraw());

@@ -254,4 +254,55 @@ public final class ChessAI {
         }
         return new Move(best.from, best.to);
     }
+
+    // ------------------------------------------------------------------
+    //  Phân tích ván (dùng cho màn Xem lại)
+    // ------------------------------------------------------------------
+
+    /** Điểm của nước đã đi so với nước tốt nhất, theo góc nhìn bên đi nước đó. */
+    public static final class MoveScore {
+        public final Move best;
+        public final int bestScore;
+        public final int playedScore;
+
+        MoveScore(Move best, int bestScore, int playedScore) {
+            this.best = best;
+            this.bestScore = bestScore;
+            this.playedScore = playedScore;
+        }
+    }
+
+    /** Ngưỡng coi là điểm chiếu hết (để phần phân tích nhận ra "bỏ lỡ / để bị chiếu hết") */
+    public static boolean isMateScore(int score) {
+        return Math.abs(score) >= MATE_SCORE / 2;
+    }
+
+    /**
+     * Chấm nước [played] trong thế cờ [source] ở độ sâu [depth] (không nhiễu ngẫu nhiên).
+     * Chấm nước đã đi trước rồi dùng điểm đó làm ngưỡng alpha-beta cho các nước còn lại,
+     * nên chỉ những nước tốt hơn mới phải tính chính xác.
+     */
+    public static MoveScore scoreMove(ChessEngine source, Move played, char promotion, int depth) {
+        ChessEngine e = source.copyForSearch();
+        char promo = promotion != 0 ? promotion : 'q';
+        e.pushSnapshot();
+        e.applyMoveSilent(played.from.r, played.from.c, played.to.r, played.to.c, promo);
+        int playedScore = -negamax(e, depth - 1, -INF, INF, 0);
+        e.popSnapshot();
+
+        int best = playedScore;
+        Move bestMove = played;
+        for (Candidate c : generate(e)) {
+            if (c.from.equals(played.from) && c.to.equals(played.to)) continue;
+            e.pushSnapshot();
+            e.applyMoveSilent(c.from.r, c.from.c, c.to.r, c.to.c);
+            int score = -negamax(e, depth - 1, -INF, -best, 0);
+            e.popSnapshot();
+            if (score > best) {
+                best = score;
+                bestMove = new Move(c.from, c.to);
+            }
+        }
+        return new MoveScore(bestMove, best, playedScore);
+    }
 }

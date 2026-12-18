@@ -1,5 +1,7 @@
 package com.nnk.chessena.data;
 
+import com.nnk.chessena.R;
+import com.nnk.chessena.ChessenaApp;
 import android.content.Context;
 
 import com.nnk.chessena.data.local.SessionStore;
@@ -11,6 +13,7 @@ import com.nnk.chessena.data.remote.LoginResponse;
 import com.nnk.chessena.data.remote.MatchItem;
 import com.nnk.chessena.data.remote.RankingItem;
 import com.nnk.chessena.data.remote.RegisterRequest;
+import com.nnk.chessena.data.remote.UpdateProfileRequest;
 import com.nnk.chessena.data.remote.UserDto;
 
 import java.io.IOException;
@@ -69,9 +72,13 @@ public class ChessRepository {
         execute(api.me(), user -> user, cb);
     }
 
+    public void updateProfile(UpdateProfileRequest req, Callback<UserDto> cb) {
+        execute(api.updateProfile(req), user -> user, cb);
+    }
+
     public void changePassword(String oldPassword, String newPassword, Callback<String> cb) {
         execute(api.changePassword(new ChangePasswordRequest(oldPassword, newPassword)),
-                (MessageResponse res) -> res != null && res.message != null ? res.message : "Đã đổi mật khẩu", cb);
+                (MessageResponse res) -> res != null && res.message != null ? res.message : ChessenaApp.text(R.string.msg_password_changed), cb);
     }
 
     public void history(String username, Callback<List<MatchItem>> cb) {
@@ -97,7 +104,7 @@ public class ChessRepository {
 
     private <A, B> void execute(Call<A> call, Mapper<A, B> mapper, Callback<B> cb) {
         if (!NetworkStatus.isOnline(context)) {
-            cb.onError(NetworkStatus.OFFLINE_MESSAGE);
+            cb.onError(NetworkStatus.offlineMessage());
             return;
         }
         call.enqueue(new retrofit2.Callback<A>() {
@@ -111,7 +118,7 @@ public class ChessRepository {
                 try {
                     result = mapper.map(response.body());
                 } catch (Exception e) {
-                    cb.onError(e.getMessage() != null ? e.getMessage() : "Có lỗi xảy ra");
+                    cb.onError(e.getMessage() != null ? e.getMessage() : ChessenaApp.text(R.string.error_generic));
                     return;
                 }
                 cb.onSuccess(result);
@@ -120,9 +127,9 @@ public class ChessRepository {
             @Override
             public void onFailure(Call<A> c, Throwable t) {
                 if (t instanceof IOException) {
-                    cb.onError("Không kết nối được máy chủ. Kiểm tra mạng và địa chỉ server.");
+                    cb.onError(ChessenaApp.text(R.string.error_server_unreachable));
                 } else {
-                    cb.onError(t.getMessage() != null ? t.getMessage() : "Có lỗi xảy ra");
+                    cb.onError(t.getMessage() != null ? t.getMessage() : ChessenaApp.text(R.string.error_generic));
                 }
             }
         });
@@ -145,9 +152,9 @@ public class ChessRepository {
             // server trả {"message": "..."} (tiếng Việt), vd "Tên đăng nhập đã có người dùng"
             msg = serverMsg;
         } else if (code == 401 || code == 403) {
-            msg = "Sai tài khoản/mật khẩu hoặc phiên đăng nhập đã hết hạn";
+            msg = ChessenaApp.text(R.string.error_unauthorized);
         } else {
-            msg = "Lỗi máy chủ (" + code + ")";
+            msg = ChessenaApp.text(R.string.error_server_code, code);
         }
         if (code == 401) session.clear();
         return msg;

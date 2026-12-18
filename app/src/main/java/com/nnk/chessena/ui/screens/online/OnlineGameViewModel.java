@@ -1,5 +1,6 @@
 package com.nnk.chessena.ui.screens.online;
 
+import com.nnk.chessena.R;
 import android.app.Application;
 import android.os.Handler;
 import android.os.Looper;
@@ -43,6 +44,9 @@ public class OnlineGameViewModel extends AndroidViewModel {
     private static final long REJOIN_TIMEOUT_MS = 40_000;
 
     private boolean joined = false;
+    /** Thời gian mỗi bên (phút) và tên bạn bè được thách đấu (null = ghép ngẫu nhiên) */
+    private int minutes = 10;
+    private String friend;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable rejoinTimeout = this::onRejoinTimeout;
     /** Người chơi đã đóng hộp thoại kết quả */
@@ -66,6 +70,20 @@ public class OnlineGameViewModel extends AndroidViewModel {
         start();
     }
 
+    /** Gọi trong onCreate của màn chơi, trước khi kết nối xong (sự kiện socket chạy sau trên luồng chính) */
+    public void configure(int minutes, String friend) {
+        this.minutes = minutes;
+        this.friend = friend;
+    }
+
+    public int getMinutes() {
+        return minutes;
+    }
+
+    public String getFriend() {
+        return friend;
+    }
+
     public LiveData<OnlineUiState> getState() {
         return state;
     }
@@ -84,21 +102,22 @@ public class OnlineGameViewModel extends AndroidViewModel {
         if (!s.isLoggedIn()) {
             OnlineUiState err = new OnlineUiState();
             err.status = OnlineStatus.ERROR;
-            err.message = "Bạn cần đăng nhập để chơi online";
+            err.message = ChessenaApp.text(R.string.online_need_login);
+            err.needLogin = true;
             state.setValue(err);
             return;
         }
         if (!NetworkStatus.isOnline(getApplication())) {
             OnlineUiState err = new OnlineUiState();
             err.status = OnlineStatus.ERROR;
-            err.message = NetworkStatus.OFFLINE_MESSAGE;
+            err.message = NetworkStatus.offlineMessage();
             state.setValue(err);
             return;
         }
         joined = false;
         OnlineUiState connecting = new OnlineUiState();
         connecting.status = OnlineStatus.CONNECTING;
-        connecting.myName = s.username != null ? s.username : "Bạn";
+        connecting.myName = s.username != null ? s.username : ChessenaApp.text(R.string.you);
         state.setValue(connecting);
         client.connect(s.token);
     }
@@ -109,7 +128,7 @@ public class OnlineGameViewModel extends AndroidViewModel {
         if (e instanceof OnlineEvent.Connected) {
             if (!joined) {
                 joined = true;
-                client.joinGame();
+                client.joinGame(minutes, friend);
             } else if (s.reconnecting) {
                 // socket tự kết nối lại sau khi rớt mạng -> xin vào lại ván đang dở
                 client.rejoinGame();
@@ -128,7 +147,7 @@ public class OnlineGameViewModel extends AndroidViewModel {
                 s.hints = Collections.emptyList();
                 s.drawOffered = false;
                 s.drawPending = false;
-                s.message = "Mất kết nối, đang kết nối lại...";
+                s.message = ChessenaApp.text(R.string.online_reconnecting);
                 handler.removeCallbacks(rejoinTimeout);
                 handler.postDelayed(rejoinTimeout, REJOIN_TIMEOUT_MS);
             } else if (s.status == OnlineStatus.ENDED) {
@@ -192,37 +211,39 @@ public class OnlineGameViewModel extends AndroidViewModel {
             s.drawOffered = true;
         } else if (e instanceof OnlineEvent.DrawDeclined) {
             s.drawPending = false;
-            s.message = "Đối thủ đã từ chối hoà";
+            s.message = ChessenaApp.text(R.string.online_draw_declined);
         } else if (e instanceof OnlineEvent.RematchOffered) {
             if (s.status != OnlineStatus.ENDED || s.opponentGone) return;
             s.rematchOffered = true;
         } else if (e instanceof OnlineEvent.RematchDeclined) {
             s.rematchPending = false;
-            s.message = "Đối thủ không muốn đấu lại";
+            s.message = ChessenaApp.text(R.string.online_rematch_declined);
         } else if (e instanceof OnlineEvent.RematchUnavailable) {
             s.rematchPending = false;
             s.opponentGone = true;
-            s.message = "Đối thủ đã rời phòng, hãy tìm ván mới";
+            s.message = ChessenaApp.text(R.string.online_opponent_left_find_new);
         } else if (e instanceof OnlineEvent.OpponentDisconnected) {
             if (s.status != OnlineStatus.PLAYING) return;
             s.opponentAway = true;
             s.drawOffered = false;
             s.drawPending = false;
-            s.message = "Đối thủ mất kết nối, chờ tối đa "
-                    + (((OnlineEvent.OpponentDisconnected) e).graceMs / 1000) + " giây...";
+            s.message = ChessenaApp.text(R.string.online_opponent_away, (int) (((OnlineEvent.OpponentDisconnected) e).graceMs / 1000));
         } else if (e instanceof OnlineEvent.OpponentReconnected) {
             s.opponentAway = false;
-            s.message = "Đối thủ đã kết nối lại";
+            s.message = ChessenaApp.text(R.string.online_opponent_back);
         } else if (e instanceof OnlineEvent.ResumeGame) {
             onResumeGame(s, (OnlineEvent.ResumeGame) e);
+        } else if (e instanceof OnlineEvent.JoinError) {
+            s.status = OnlineStatus.ERROR;
+            s.message = ((OnlineEvent.JoinError) e).message;
         } else if (e instanceof OnlineEvent.RejoinFailed) {
             handler.removeCallbacks(rejoinTimeout);
             s.reconnecting = false;
             s.status = OnlineStatus.ENDED;
             s.opponentGone = true;
             s.message = null;
-            s.resultTitle = "Mất kết nối";
-            s.resultMessage = "Ván đấu đã kết thúc trong lúc bạn mất kết nối.";
+            s.resultTitle = ChessenaApp.text(R.string.online_lost_connection_title);
+            s.resultMessage = ChessenaApp.text(R.string.online_lost_during_game);
         } else if (e instanceof OnlineEvent.GameOverEvent) {
             onGameOver(s, (OnlineEvent.GameOverEvent) e);
         } else if (e instanceof OnlineEvent.MatchResult) {
@@ -234,15 +255,15 @@ public class OnlineGameViewModel extends AndroidViewModel {
                 s.rematchOffered = false;
                 if (s.rematchPending) {
                     s.rematchPending = false;
-                    s.message = "Đối thủ đã rời phòng, hãy tìm ván mới";
+                    s.message = ChessenaApp.text(R.string.online_opponent_left_find_new);
                 }
                 state.setValue(s);
                 return;
             }
             if (s.status != OnlineStatus.PLAYING) return;
             s.status = OnlineStatus.ENDED;
-            s.resultTitle = "Đối thủ đã rời trận";
-            s.resultMessage = "Ván đấu kết thúc do đối thủ thoát.";
+            s.resultTitle = ChessenaApp.text(R.string.online_opponent_left_title);
+            s.resultMessage = ChessenaApp.text(R.string.online_opponent_quit);
         }
         state.setValue(s);
     }
@@ -304,39 +325,39 @@ public class OnlineGameViewModel extends AndroidViewModel {
         s.drawOffered = false;
         s.drawPending = false;
         s.message = null;
-        if (winnerColor == null) s.resultTitle = "Hoà";
-        else if (iWon) s.resultTitle = "Bạn thắng!";
-        else s.resultTitle = "Bạn thua";
+        if (winnerColor == null) s.resultTitle = ChessenaApp.text(R.string.result_draw);
+        else if (iWon) s.resultTitle = ChessenaApp.text(R.string.result_you_won);
+        else s.resultTitle = ChessenaApp.text(R.string.result_you_lost);
 
         String reason = e.reason != null ? e.reason : "checkmate";
         switch (reason) {
             case "resign":
-                s.resultMessage = iWon ? "Đối thủ đã đầu hàng" : "Bạn đã đầu hàng";
+                s.resultMessage = iWon ? ChessenaApp.text(R.string.online_opp_resigned) : ChessenaApp.text(R.string.online_you_resigned);
                 break;
             case "timeout":
-                s.resultMessage = iWon ? "Đối thủ đã hết thời gian" : "Bạn đã hết thời gian";
+                s.resultMessage = iWon ? ChessenaApp.text(R.string.online_opp_timeout) : ChessenaApp.text(R.string.online_you_timeout);
                 break;
             case "abandon":
-                s.resultMessage = "Đối thủ đã rời trận";
+                s.resultMessage = ChessenaApp.text(R.string.online_opponent_left_title);
                 s.opponentGone = true;
                 break;
             case "draw":
-                s.resultMessage = "Hai bên đồng ý hoà";
+                s.resultMessage = ChessenaApp.text(R.string.over_agreed);
                 break;
             case "stalemate":
-                s.resultMessage = "Hoà do hết nước đi (pat)";
+                s.resultMessage = ChessenaApp.text(R.string.over_stalemate);
                 break;
             case "insufficient":
-                s.resultMessage = "Hoà do không đủ quân để chiếu hết";
+                s.resultMessage = ChessenaApp.text(R.string.over_insufficient);
                 break;
             case "fifty":
-                s.resultMessage = "Hoà theo luật 50 nước";
+                s.resultMessage = ChessenaApp.text(R.string.over_fifty);
                 break;
             case "repetition":
-                s.resultMessage = "Hoà do lặp lại thế cờ 3 lần";
+                s.resultMessage = ChessenaApp.text(R.string.over_repetition);
                 break;
             default: // "checkmate"
-                s.resultMessage = "Chiếu hết!";
+                s.resultMessage = ChessenaApp.text(R.string.online_checkmate);
         }
     }
 
@@ -384,7 +405,7 @@ public class OnlineGameViewModel extends AndroidViewModel {
         String opp = e.color == 'w' ? e.blackUsername : e.whiteUsername;
         if (opp != null) s.opponentName = opp;
         setClock(s, e.clock);
-        s.message = wasReconnecting ? "Đã kết nối lại ván đấu" : "Tiếp tục ván đấu đang dở";
+        s.message = wasReconnecting ? ChessenaApp.text(R.string.online_reconnected) : ChessenaApp.text(R.string.online_resumed);
     }
 
     /** Quá lâu không vào lại được ván (server tắt / mất mạng hẳn) */
@@ -397,8 +418,8 @@ public class OnlineGameViewModel extends AndroidViewModel {
         s.status = OnlineStatus.ENDED;
         s.opponentGone = true;
         s.message = null;
-        s.resultTitle = "Mất kết nối";
-        s.resultMessage = "Không kết nối lại được máy chủ, ván đấu bị xử thua.";
+        s.resultTitle = ChessenaApp.text(R.string.online_lost_connection_title);
+        s.resultMessage = ChessenaApp.text(R.string.online_rejoin_failed);
         state.setValue(s);
     }
 
@@ -426,16 +447,16 @@ public class OnlineGameViewModel extends AndroidViewModel {
         state.setValue(s);
         // Server tự lưu kết quả + cập nhật Elo, app chỉ hiển thị
         if (!e.saved) {
-            appendResultMessage("\nServer chưa lưu được kết quả ván này");
+            appendResultMessage("\n" + ChessenaApp.text(R.string.online_not_saved));
             return;
         }
         double[] elo = my == null ? null : (my == 'w' ? e.whiteElo : e.blackElo);
         if (elo != null) {
             // tính giống màn Lịch sử đấu: làm tròn Elo trước/sau rồi lấy hiệu
             long delta = Math.round(elo[1]) - Math.round(elo[0]);
-            appendResultMessage("\nĐã lưu kết quả · Elo " + (delta >= 0 ? "+" : "") + delta);
+            appendResultMessage("\n" + ChessenaApp.text(R.string.online_saved_elo, (delta >= 0 ? "+" : "") + delta));
         } else {
-            appendResultMessage("\nĐã lưu kết quả & cập nhật Elo");
+            appendResultMessage("\n" + ChessenaApp.text(R.string.online_saved));
         }
     }
 
@@ -554,7 +575,7 @@ public class OnlineGameViewModel extends AndroidViewModel {
         client.offerDraw();
         OnlineUiState next = s.copy();
         next.drawPending = true;
-        next.message = "Đã gửi lời xin hoà, chờ đối thủ trả lời...";
+        next.message = ChessenaApp.text(R.string.online_draw_sent);
         state.setValue(next);
     }
 
@@ -574,11 +595,11 @@ public class OnlineGameViewModel extends AndroidViewModel {
         if (s.status != OnlineStatus.ENDED || s.rematchPending) return;
         OnlineUiState next = s.copy();
         if (s.opponentGone) {
-            next.message = "Đối thủ đã rời phòng, hãy tìm ván mới";
+            next.message = ChessenaApp.text(R.string.online_opponent_left_find_new);
         } else {
             client.offerRematch();
             next.rematchPending = true;
-            next.message = "Đã mời đấu lại, chờ đối thủ trả lời...";
+            next.message = ChessenaApp.text(R.string.online_rematch_sent);
         }
         state.setValue(next);
     }

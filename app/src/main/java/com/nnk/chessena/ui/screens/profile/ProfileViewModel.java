@@ -1,5 +1,6 @@
 package com.nnk.chessena.ui.screens.profile;
 
+import com.nnk.chessena.R;
 import android.app.Application;
 
 import androidx.annotation.NonNull;
@@ -13,6 +14,7 @@ import com.nnk.chessena.ChessenaApp;
 import com.nnk.chessena.data.ChessRepository;
 import com.nnk.chessena.data.local.Session;
 import com.nnk.chessena.data.remote.MatchItem;
+import com.nnk.chessena.data.remote.UpdateProfileRequest;
 import com.nnk.chessena.data.remote.UserDto;
 import com.nnk.chessena.ui.components.Event;
 
@@ -118,20 +120,20 @@ public class ProfileViewModel extends AndroidViewModel {
         return passwordResult;
     }
 
-    /** Kiểm tra dữ liệu đổi mật khẩu, trả về thông báo lỗi hoặc null nếu hợp lệ. */
-    public static String validatePasswordChange(String oldPassword, String newPassword, String confirm) {
-        if (oldPassword.isEmpty()) return "Vui lòng nhập mật khẩu hiện tại";
-        if (newPassword.length() < 6) return "Mật khẩu mới phải có ít nhất 6 ký tự";
-        if (newPassword.length() > 72) return "Mật khẩu mới dài tối đa 72 ký tự";
-        if (newPassword.equals(oldPassword)) return "Mật khẩu mới phải khác mật khẩu cũ";
-        if (!newPassword.equals(confirm)) return "Mật khẩu nhập lại không khớp";
+    /** Kiểm tra dữ liệu đổi mật khẩu, trả về id chuỗi thông báo lỗi hoặc null nếu hợp lệ. */
+    public static Integer validatePasswordChange(String oldPassword, String newPassword, String confirm) {
+        if (oldPassword.isEmpty()) return R.string.val_current_password;
+        if (newPassword.length() < 6) return R.string.val_new_password_short;
+        if (newPassword.length() > 72) return R.string.val_new_password_long;
+        if (newPassword.equals(oldPassword)) return R.string.val_new_password_same;
+        if (!newPassword.equals(confirm)) return R.string.val_password_mismatch;
         return null;
     }
 
     public void changePassword(String oldPassword, String newPassword, String confirm) {
-        String err = validatePasswordChange(oldPassword, newPassword, confirm);
+        Integer err = validatePasswordChange(oldPassword, newPassword, confirm);
         if (err != null) {
-            passwordResult.setValue(new Event<>(new PasswordResult(false, err)));
+            passwordResult.setValue(new Event<>(new PasswordResult(false, ChessenaApp.text(err))));
             return;
         }
         repo.changePassword(oldPassword, newPassword, new ChessRepository.Callback<String>() {
@@ -143,6 +145,59 @@ public class ProfileViewModel extends AndroidViewModel {
             @Override
             public void onError(String message) {
                 passwordResult.setValue(new Event<>(new PasswordResult(false, message)));
+            }
+        });
+    }
+
+    private final MutableLiveData<Event<PasswordResult>> profileResult = new MutableLiveData<>();
+
+    /** Kết quả sửa hồ sơ (dùng chung kiểu với đổi mật khẩu: success + thông báo) */
+    public LiveData<Event<PasswordResult>> getProfileResult() {
+        return profileResult;
+    }
+
+    private static final java.util.regex.Pattern EMAIL =
+            java.util.regex.Pattern.compile("^[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+$");
+
+    /** Kiểm tra dữ liệu sửa hồ sơ, trả về id chuỗi thông báo lỗi hoặc null nếu hợp lệ. */
+    public static Integer validateProfile(String email, String nationality, String birthYear, int currentYear) {
+        if (!EMAIL.matcher(email.trim()).matches()) return R.string.val_email;
+        if (email.trim().length() > 100) return R.string.val_email_long;
+        if (nationality.trim().length() > 50) return R.string.val_nationality_long;
+        if (!birthYear.trim().isEmpty()) {
+            int y;
+            try {
+                y = Integer.parseInt(birthYear.trim());
+            } catch (NumberFormatException e) {
+                return R.string.val_birth_year;
+            }
+            if (y < 1900 || y > currentYear) return R.string.val_birth_year;
+        }
+        return null;
+    }
+
+    public void updateProfile(String email, String nationality, String birthYear) {
+        int year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+        Integer err = validateProfile(email, nationality, birthYear, year);
+        if (err != null) {
+            profileResult.setValue(new Event<>(new PasswordResult(false, ChessenaApp.text(err))));
+            return;
+        }
+        String nat = nationality.trim();
+        UpdateProfileRequest req = new UpdateProfileRequest(email.trim(), nat.isEmpty() ? null : nat,
+                birthYear.trim().isEmpty() ? null : Integer.parseInt(birthYear.trim()));
+        repo.updateProfile(req, new ChessRepository.Callback<UserDto>() {
+            @Override
+            public void onSuccess(UserDto user) {
+                ProfileUiState s = current().copy();
+                s.user = user;
+                state.setValue(s);
+                profileResult.setValue(new Event<>(new PasswordResult(true, ChessenaApp.text(R.string.profile_saved))));
+            }
+
+            @Override
+            public void onError(String message) {
+                profileResult.setValue(new Event<>(new PasswordResult(false, message)));
             }
         });
     }

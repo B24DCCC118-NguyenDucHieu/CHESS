@@ -1,9 +1,16 @@
 package com.nnk.chessena;
 
 import android.app.Application;
+import android.app.LocaleManager;
+import android.os.Build;
+import android.os.LocaleList;
 import android.content.Context;
+import android.content.res.Configuration;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.os.LocaleListCompat;
 
 import com.nnk.chessena.data.ChessRepository;
 import com.nnk.chessena.data.local.SessionStore;
@@ -26,13 +33,67 @@ public class ChessenaApp extends Application {
     private SettingsStore settings;
     private ChessRepository repository;
 
+    /** Ngôn ngữ hỗ trợ: tiếng Việt (mặc định) và tiếng Anh */
+    public static final String LANG_VI = "vi";
+    public static final String LANG_EN = "en";
+
+    private static ChessenaApp instance;
+    /** Context theo ngôn ngữ đang chọn, dùng cho chuỗi tạo ngoài Activity (ViewModel, Repository...) */
+    private Context localized;
+    private String localizedTag;
+
     public static ChessenaApp from(Context context) {
         return (ChessenaApp) context.getApplicationContext();
+    }
+
+    /**
+     * Lấy chuỗi theo ngôn ngữ người dùng chọn trong app. Dùng ở ViewModel / Repository:
+     * trên Android < 13, Context của Application không đổi theo ngôn ngữ chọn trong app.
+     */
+    public static String text(@StringRes int id, Object... args) {
+        return instance.localizedContext().getString(id, args);
+    }
+
+    /** Ngôn ngữ đang dùng: LANG_VI hoặc LANG_EN */
+    public static String language() {
+        LocaleListCompat list = appLocales();
+        return !list.isEmpty() && list.get(0) != null && LANG_EN.equals(list.get(0).getLanguage()) ? LANG_EN : LANG_VI;
+    }
+
+    /** Đổi ngôn ngữ của app (các màn đang mở tự tạo lại) */
+    public static void setLanguage(String tag) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            // gọi thẳng hệ thống: AppCompat bỏ qua lệnh này khi chưa có Activity nào (vd. trong Application.onCreate)
+            instance.getSystemService(LocaleManager.class).setApplicationLocales(LocaleList.forLanguageTags(tag));
+        } else {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag));
+        }
+    }
+
+    private static LocaleListCompat appLocales() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return LocaleListCompat.wrap(instance.getSystemService(LocaleManager.class).getApplicationLocales());
+        }
+        return AppCompatDelegate.getApplicationLocales();
+    }
+
+    private synchronized Context localizedContext() {
+        String tag = language();
+        if (localized == null || !tag.equals(localizedTag)) {
+            Configuration c = new Configuration(getResources().getConfiguration());
+            c.setLocale(new java.util.Locale(tag));
+            localized = createConfigurationContext(c);
+            localizedTag = tag;
+        }
+        return localized;
     }
 
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
+        // chưa chọn ngôn ngữ lần nào -> dùng tiếng Việt, kể cả khi máy để tiếng Anh
+        if (appLocales().isEmpty()) setLanguage(LANG_VI);
         session = new SessionStore(this);
         settings = new SettingsStore(this);
         repository = new ChessRepository(this, ApiClient.create(() -> session.getCachedToken()), session);

@@ -38,7 +38,9 @@ public final class Navigator {
     /** Chơi online nếu đã đăng nhập, nếu chưa thì mở màn đăng nhập. */
     public static void openPlayOnline(Context context) {
         if (ChessenaApp.from(context).getSession().load().isLoggedIn()) {
-            context.startActivity(new Intent(context, OnlineGameActivity.class));
+            Intent i = new Intent(context, PlaySetupActivity.class);
+            i.putExtra(PlaySetupActivity.EXTRA_MODE, PlaySetupActivity.MODE_ONLINE);
+            context.startActivity(i);
         } else {
             openLogin(context);
         }
@@ -79,6 +81,27 @@ public final class Navigator {
         i.putExtra(ReplayActivity.EXTRA_REASON, m.reason);
         boolean iAmBlack = me != null && me.equalsIgnoreCase(m.playerBlackUsername);
         i.putExtra(ReplayActivity.EXTRA_MY_COLOR, iAmBlack ? 'b' : 'w');
+        context.startActivity(i);
+    }
+
+    /** Vào trận trực tuyến: minutes = 3/5/10, friend = tên bạn bè (null = ghép ngẫu nhiên) */
+    public static void openOnlineGame(Context context, int minutes, String friend) {
+        Intent i = new Intent(context, OnlineGameActivity.class);
+        i.putExtra(OnlineGameActivity.EXTRA_MINUTES, minutes);
+        i.putExtra(OnlineGameActivity.EXTRA_FRIEND, friend);
+        context.startActivity(i);
+    }
+
+    /** Xem lại + phân tích ngay một ván offline vừa chơi xong. */
+    public static void openAnalysis(Context context, String uciMoves, String white, String black,
+                                    String resultText, char myColor) {
+        Intent i = new Intent(context, ReplayActivity.class);
+        i.putExtra(ReplayActivity.EXTRA_MOVES, uciMoves);
+        i.putExtra(ReplayActivity.EXTRA_WHITE, white);
+        i.putExtra(ReplayActivity.EXTRA_BLACK, black);
+        i.putExtra(ReplayActivity.EXTRA_RESULT_TEXT, resultText);
+        i.putExtra(ReplayActivity.EXTRA_MY_COLOR, myColor);
+        i.putExtra(ReplayActivity.EXTRA_AUTO_ANALYSE, true);
         context.startActivity(i);
     }
 

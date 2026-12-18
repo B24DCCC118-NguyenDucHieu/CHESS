@@ -246,6 +246,15 @@
                 android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_edit_profile"
+                style="@style/Widget.Chessena.SecondaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/action_edit_profile"
+                app:icon="@drawable/ic_person" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_change_password"
                 style="@style/Widget.Chessena.SecondaryButton"
                 android:layout_width="match_parent"

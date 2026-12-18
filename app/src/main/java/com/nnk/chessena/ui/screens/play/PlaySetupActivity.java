@@ -1,9 +1,12 @@
 package com.nnk.chessena.ui.screens.play;
 
+import com.nnk.chessena.ui.components.Labels;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -12,6 +15,9 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
+import com.nnk.chessena.ChessenaApp;
 import com.nnk.chessena.R;
 import com.nnk.chessena.engine.Difficulty;
 import com.nnk.chessena.ui.components.GameWidgets;
@@ -22,15 +28,24 @@ import com.nnk.chessena.ui.theme.AppColors;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Chọn cấu hình ván đấu (đấu máy hoặc 2 người) trước khi vào bàn cờ. */
+/** Chọn cấu hình ván đấu (đấu máy, 2 người hoặc trực tuyến) trước khi vào bàn cờ. */
 public class PlaySetupActivity extends BaseActivity {
 
     public static final String EXTRA_MODE = "mode";
+    /** Giá trị EXTRA_MODE cho chơi trực tuyến (không phải một GameMode) */
+    public static final String MODE_ONLINE = "ONLINE";
 
     private static final int[] MINUTES = {1, 3, 5, 10, 30, 0};
-    private static final String[] MINUTE_LABELS = {"1 phút", "3 phút", "5 phút", "10 phút", "30 phút", "Không giới hạn"};
-
+        /** Trực tuyến: server chỉ nhận 3 / 5 / 10 phút */
+    private static final int[] ONLINE_MINUTES = {3, 5, 10};
+    
     private GameMode mode;
+    private boolean online;
+    private boolean friendMode;
+    private int[] minuteValues;
+    private final List<Chip> opponentChips = new ArrayList<>();
+    private TextInputEditText etFriend;
+    private TextInputLayout tilFriend;
     private int difficulty = Difficulty.MEDIUM.ordinal();
     private char color = 'w';
     private int minutes = 10;
@@ -47,22 +62,26 @@ public class PlaySetupActivity extends BaseActivity {
         setContentView(R.layout.activity_play_setup);
 
         String m = getIntent().getStringExtra(EXTRA_MODE);
-        mode = m != null ? GameMode.valueOf(m) : GameMode.AI;
+        online = MODE_ONLINE.equals(m);
+        mode = m != null && !online ? GameMode.valueOf(m) : GameMode.AI;
         if (savedInstanceState != null) {
             difficulty = savedInstanceState.getInt("difficulty", difficulty);
             color = savedInstanceState.getChar("color", color);
             minutes = savedInstanceState.getInt("minutes", minutes);
+            friendMode = savedInstanceState.getBoolean("friend", false);
         }
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        toolbar.setTitle(mode == GameMode.AI ? "Chơi với máy" : "Hai người chơi");
+        toolbar.setTitle(online ? getString(R.string.home_play_online)
+                : getString(mode == GameMode.AI ? R.string.mode_ai : R.string.mode_local));
         toolbar.setNavigationOnClickListener(v -> finish());
 
-        findViewById(R.id.section_ai).setVisibility(mode == GameMode.AI ? View.VISIBLE : View.GONE);
+        findViewById(R.id.section_ai).setVisibility(mode == GameMode.AI && !online ? View.VISIBLE : View.GONE);
+        if (online) setupOnline();
 
         ChipGroup diffGroup = findViewById(R.id.chips_difficulty);
         for (Difficulty d : Difficulty.values()) {
-            Chip chip = createChip(d.label);
+            Chip chip = createChip(Labels.difficulty(this, d));
             chip.setOnClickListener(v -> {
                 difficulty = d.ordinal();
                 renderChips();
@@ -72,9 +91,10 @@ public class PlaySetupActivity extends BaseActivity {
         }
 
         ChipGroup timeGroup = findViewById(R.id.chips_time);
-        for (int i = 0; i < MINUTES.length; i++) {
-            final int value = MINUTES[i];
-            Chip chip = createChip(MINUTE_LABELS[i]);
+        minuteValues = online ? ONLINE_MINUTES : MINUTES;
+                for (int i = 0; i < minuteValues.length; i++) {
+            final int value = minuteValues[i];
+            Chip chip = createChip(value == 0 ? getString(R.string.minutes_unlimited) : getString(R.string.minutes_n, value));
             chip.setOnClickListener(v -> {
                 minutes = value;
                 renderChips();
@@ -86,12 +106,14 @@ public class PlaySetupActivity extends BaseActivity {
         choiceWhite = findViewById(R.id.choice_white);
         choiceRandom = findViewById(R.id.choice_random);
         choiceBlack = findViewById(R.id.choice_black);
-        setupChoice(choiceWhite, R.drawable.piece_wk, "Trắng", false, 'w');
-        setupChoice(choiceRandom, 0, "Ngẫu nhiên", true, 'r');
-        setupChoice(choiceBlack, R.drawable.piece_bk, "Đen", false, 'b');
+        setupChoice(choiceWhite, R.drawable.piece_wk, getString(R.string.color_white), false, 'w');
+        setupChoice(choiceRandom, 0, getString(R.string.color_random), true, 'r');
+        setupChoice(choiceBlack, R.drawable.piece_bk, getString(R.string.color_black), false, 'b');
 
-        findViewById(R.id.btn_start).setOnClickListener(v ->
-                Navigator.openGame(this, new GameConfig(mode, Difficulty.values()[difficulty], color, minutes)));
+        findViewById(R.id.btn_start).setOnClickListener(v -> {
+            if (online) startOnline();
+            else Navigator.openGame(this, new GameConfig(mode, Difficulty.values()[difficulty], color, minutes));
+        });
 
         renderChips();
         renderChoices();
@@ -103,6 +125,70 @@ public class PlaySetupActivity extends BaseActivity {
         outState.putInt("difficulty", difficulty);
         outState.putChar("color", color);
         outState.putInt("minutes", minutes);
+        outState.putBoolean("friend", friendMode);
+    }
+
+    /** Chọn đối thủ: ghép ngẫu nhiên hoặc thách đấu bạn bè theo tên đăng nhập */
+    private void setupOnline() {
+        findViewById(R.id.section_online).setVisibility(View.VISIBLE);
+        String me = myUsername();
+        ((TextView) findViewById(R.id.tv_friend_help)).setText(getString(R.string.setup_friend_help, me));
+        tilFriend = findViewById(R.id.til_friend);
+        etFriend = findViewById(R.id.et_friend);
+        GameWidgets.latinKeyboard(etFriend);
+        etFriend.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                tilFriend.setError(null);
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+        ChipGroup group = findViewById(R.id.chips_opponent);
+        String[] labels = {getString(R.string.setup_opponent_random), getString(R.string.setup_opponent_friend)};
+        for (int i = 0; i < labels.length; i++) {
+            final boolean friend = i == 1;
+            Chip chip = createChip(labels[i]);
+            chip.setOnClickListener(v -> {
+                friendMode = friend;
+                renderChips();
+            });
+            group.addView(chip);
+            opponentChips.add(chip);
+        }
+    }
+
+    private String myUsername() {
+        String name = ChessenaApp.from(this).getSession().load().username;
+        return name != null ? name : "";
+    }
+
+    /** Lỗi khi nhập tên bạn bè, null nếu hợp lệ */
+    static String friendError(String friend, String me) {
+        if (friend == null || friend.trim().isEmpty()) return "required";
+        if (friend.trim().equalsIgnoreCase(me)) return "self";
+        return null;
+    }
+
+    private void startOnline() {
+        String friend = null;
+        if (friendMode) {
+            friend = etFriend.getText() != null ? etFriend.getText().toString().trim() : "";
+            String error = friendError(friend, myUsername());
+            if (error != null) {
+                tilFriend.setError(getString("self".equals(error)
+                        ? R.string.setup_friend_self : R.string.setup_friend_required));
+                return;
+            }
+        }
+        Navigator.openOnlineGame(this, minutes, friend);
+        finish();
     }
 
     private Chip createChip(String label) {
@@ -125,7 +211,9 @@ public class PlaySetupActivity extends BaseActivity {
 
     private void renderChips() {
         for (int i = 0; i < difficultyChips.size(); i++) styleChip(difficultyChips.get(i), i == difficulty);
-        for (int i = 0; i < timeChips.size(); i++) styleChip(timeChips.get(i), MINUTES[i] == minutes);
+        for (int i = 0; i < timeChips.size(); i++) styleChip(timeChips.get(i), minuteValues[i] == minutes);
+        for (int i = 0; i < opponentChips.size(); i++) styleChip(opponentChips.get(i), (i == 1) == friendMode);
+        if (online) findViewById(R.id.group_friend).setVisibility(friendMode ? View.VISIBLE : View.GONE);
     }
 
     private void setupChoice(View root, int icon, String label, boolean half, char value) {

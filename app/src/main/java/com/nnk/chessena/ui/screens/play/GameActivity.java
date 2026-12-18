@@ -1,9 +1,11 @@
 package com.nnk.chessena.ui.screens.play;
 
+import com.nnk.chessena.ui.components.Labels;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -14,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.nnk.chessena.ChessenaApp;
 import com.nnk.chessena.R;
+import com.nnk.chessena.ui.navigation.Navigator;
 import com.nnk.chessena.data.local.AppSettings;
 import com.nnk.chessena.data.local.SavedGameStore;
 import com.nnk.chessena.engine.GameOver;
@@ -72,7 +75,7 @@ public class GameActivity extends BaseActivity {
         boolean isAi = config.mode == GameMode.AI;
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        toolbar.setTitle(isAi ? "Chơi với máy" : "Hai người chơi");
+        toolbar.setTitle(isAi ? R.string.mode_ai : R.string.mode_local);
         toolbar.setNavigationOnClickListener(v -> finish());
 
         movesView = findViewById(R.id.rv_moves);
@@ -86,14 +89,15 @@ public class GameActivity extends BaseActivity {
         statusThinking = findViewById(R.id.status_thinking);
         tvCheck = findViewById(R.id.tv_check);
 
-        setupAction(R.id.action_new, R.drawable.ic_add, "Ván mới", () -> vm.newGame());
-        setupAction(R.id.action_undo, R.drawable.ic_undo, "Hoàn tác", () -> vm.undo());
-        setupAction(R.id.action_hint, R.drawable.ic_lightbulb, "Gợi ý", () -> vm.showHint());
-        setupAction(R.id.action_flip, R.drawable.ic_swap_vert, "Lật bàn", () -> vm.flipBoard());
-        setupAction(R.id.action_resign, R.drawable.ic_flag, "Đầu hàng", () -> {
+        setupAction(R.id.action_new, R.drawable.ic_add, getString(R.string.action_new_game), () -> vm.newGame());
+        setupAction(R.id.action_undo, R.drawable.ic_undo, getString(R.string.action_undo), () -> vm.undo());
+        setupAction(R.id.action_hint, R.drawable.ic_lightbulb, getString(R.string.action_hint), () -> vm.showHint());
+        setupAction(R.id.action_flip, R.drawable.ic_swap_vert, getString(R.string.action_flip), () -> vm.flipBoard());
+        setupAction(R.id.action_draw, R.drawable.ic_draw, getString(R.string.action_offer_draw), this::offerDraw);
+        setupAction(R.id.action_resign, R.drawable.ic_flag, getString(R.string.action_resign), () -> {
             if (state != null && state.gameOver == null) {
-                GameWidgets.showConfirmDialog(this, "Đầu hàng?", "Bạn chắc chắn muốn xin thua ván này?",
-                        "Đầu hàng", () -> vm.resign());
+                GameWidgets.showConfirmDialog(this, getString(R.string.resign_title), getString(R.string.resign_message_offline),
+                        getString(R.string.action_resign), () -> vm.resign());
             }
         });
 
@@ -111,6 +115,31 @@ public class GameActivity extends BaseActivity {
             Boolean capture = event.getContentIfNotHandled();
             if (capture != null && settings.sound) soundPlayer.play(capture);
         });
+    }
+
+    private void offerDraw() {
+        if (state == null || state.gameOver != null) return;
+        if (config.mode == GameMode.LOCAL) {
+            GameWidgets.showConfirmDialog(this, getString(R.string.draw_local_title),
+                    getString(R.string.draw_local_message), getString(R.string.action_agree_draw),
+                    () -> vm.offerDraw());
+            return;
+        }
+        int msg;
+        switch (vm.offerDraw()) {
+            case ACCEPTED:
+                return; // hộp thoại kết thúc ván sẽ hiện "Hoà"
+            case DECLINED:
+                msg = R.string.draw_ai_declined;
+                break;
+            case TOO_EARLY:
+                msg = R.string.draw_ai_too_early;
+                break;
+            default:
+                msg = R.string.draw_not_now;
+                break;
+        }
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 
     private void setupAction(int id, int icon, String label, Runnable onClick) {
@@ -160,9 +189,9 @@ public class GameActivity extends BaseActivity {
     private void bindBar(PlayerBarView bar, char color, GameUiState s, boolean isAi, int whiteAdv) {
         boolean bot = isAi && color != s.playerColor;
         String name;
-        if (bot) name = "Máy";
-        else if (isAi) name = "Bạn";
-        else name = color == 'w' ? "Trắng" : "Đen";
+        if (bot) name = getString(R.string.computer);
+        else if (isAi) name = getString(R.string.you);
+        else name = Labels.color(this, color);
         Integer clock = null;
         if (s.timed) {
             long millis = color == 'w' ? s.whiteMillis : s.blackMillis;
@@ -170,7 +199,7 @@ public class GameActivity extends BaseActivity {
         }
         bar.bind(
                 name,
-                bot ? "(" + config.difficulty.label + ")" : null,
+                bot ? getString(R.string.paren, Labels.difficulty(this, config.difficulty)) : null,
                 color == 'w' ? s.blackLost : s.whiteLost,
                 clock,
                 s.turn == color && s.gameOver == null,
@@ -202,13 +231,14 @@ public class GameActivity extends BaseActivity {
             return;
         }
         if (vm.gameOverDismissed || gameOverDialog != null) return;
+        String overText = Labels.gameOver(this, over, isAi);
         String title;
-        if (over.isDraw()) title = "Hoà";
-        else if (!isAi) title = over.winner == 'w' ? "Trắng thắng" : "Đen thắng";
-        else if (over.winner == s.playerColor) title = "Bạn thắng!";
-        else title = "Bạn thua";
+        if (over.isDraw()) title = getString(R.string.result_draw);
+        else if (!isAi) title = over.winner == 'w' ? getString(R.string.result_white_won) : getString(R.string.result_black_won);
+        else if (over.winner == s.playerColor) title = getString(R.string.result_you_won);
+        else title = getString(R.string.result_you_lost);
         gameOverDialog = GameWidgets.showGameOverDialog(this, title,
-                over.message + " • " + s.moves.size() + " nước", "Chơi lại",
+                getResources().getQuantityString(R.plurals.game_over_moves, s.moves.size(), overText, s.moves.size()), getString(R.string.action_play_again),
                 () -> {
                     gameOverDialog = null;
                     vm.newGame();
@@ -216,7 +246,23 @@ public class GameActivity extends BaseActivity {
                 () -> {
                     gameOverDialog = null;
                     vm.gameOverDismissed = true;
+                },
+                getString(R.string.action_analyse),
+                () -> {
+                    gameOverDialog = null;
+                    vm.gameOverDismissed = true;
+                    openAnalysis(isAi, title, overText, s.playerColor);
                 });
+    }
+
+    /** Mở màn Xem lại và tự chạy phân tích ván vừa chơi. */
+    private void openAnalysis(boolean isAi, String title, String message, char playerColor) {
+        String moves = vm.uciMoves();
+        if (moves.isEmpty()) return;
+        String white = !isAi ? Labels.color(this, 'w') : getString(playerColor == 'w' ? R.string.you : R.string.computer);
+        String black = !isAi ? Labels.color(this, 'b') : getString(playerColor == 'b' ? R.string.you : R.string.computer);
+        Navigator.openAnalysis(this, moves, white, black, message,
+                isAi ? playerColor : 'w');
     }
 
     @Override

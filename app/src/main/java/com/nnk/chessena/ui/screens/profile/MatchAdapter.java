@@ -77,15 +77,15 @@ public class MatchAdapter extends RecyclerView.Adapter<MatchAdapter.ViewHolder> 
         int color;
         switch (ProfileViewModel.outcomeFor(m, me)) {
             case 1:
-                label = "Thắng";
+                label = h.itemView.getContext().getString(R.string.result_win);
                 color = AppColors.PRIMARY;
                 break;
             case -1:
-                label = "Thua";
+                label = h.itemView.getContext().getString(R.string.result_loss);
                 color = AppColors.DANGER;
                 break;
             default:
-                label = "Hoà";
+                label = h.itemView.getContext().getString(R.string.result_draw);
                 color = AppColors.TEXT_SECONDARY;
                 break;
         }

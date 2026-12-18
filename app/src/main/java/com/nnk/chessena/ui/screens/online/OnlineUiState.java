@@ -1,5 +1,7 @@
 package com.nnk.chessena.ui.screens.online;
 
+import com.nnk.chessena.R;
+import com.nnk.chessena.ChessenaApp;
 import com.nnk.chessena.engine.ChessEngine;
 import com.nnk.chessena.engine.Move;
 import com.nnk.chessena.engine.MoveRecord;
@@ -15,8 +17,10 @@ public class OnlineUiState {
     public char turn = 'w';
     /** null khi server chưa báo màu quân */
     public Character myColor = null;
-    public String myName = "Bạn";
-    public String opponentName = "Đối thủ";
+    public String myName = ChessenaApp.text(R.string.you);
+    public String opponentName = ChessenaApp.text(R.string.opponent);
+    /** Lỗi do chưa đăng nhập -> nút "Đăng nhập" thay cho "Thử lại" */
+    public boolean needLogin = false;
     public Square selected = null;
     public List<Square> hints = Collections.emptyList();
     public Move lastMove = null;

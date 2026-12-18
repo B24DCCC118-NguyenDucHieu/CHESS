@@ -38,12 +38,15 @@ if (!JWT_SECRET || !INTERNAL_API_KEY) {
 }
 // Thời gian mỗi bên (ms), mặc định 10 phút
 const TIME_CONTROL_MS = Number(process.env.TIME_CONTROL_MS) || 10 * 60 * 1000;
+// Các mức thời gian người chơi được chọn (phút)
+const ALLOWED_MINUTES = [3, 5, 10];
 // Mất kết nối giữa ván: chờ người chơi vào lại trong khoảng này, quá thì xử thua
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 30 * 1000;
 
 // rooms map: roomId -> room
 // room = { id, engine, players: [{ id, color, user, connected, graceTimer }], status, clock, turnStartedAt,
-//          timer, drawOfferBy, rematchBy, lastMove, whiteUser, blackUser }
+//          timer, drawOfferBy, rematchBy, lastMove, whiteUser, blackUser, timeControl, invite }
+// invite: tên tài khoản được mời (phòng riêng khi thách đấu bạn bè), null = ghép ngẫu nhiên
 // status: 'waiting' (1 người, chờ ghép) | 'playing' | 'ended'
 const rooms = {};
 
@@ -60,13 +63,26 @@ io.use((socket, next) => {
   }
 });
 
+const sameName = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const opposite = (color) => (color === 'w' ? 'b' : 'w');
 const userOf = (room, color) => room.players.find(p => p.color === color)?.user;
 
-function newRoom(id) {
+/**
+ * Đọc lựa chọn khi vào trận: { minutes: 3|5|10, friend: "tên" }.
+ * Thiếu / sai thì dùng mặc định (TIME_CONTROL_MS, ghép ngẫu nhiên).
+ */
+function parseJoinOptions(data) {
+  const minutes = Number(data && data.minutes);
+  const timeControl = ALLOWED_MINUTES.includes(minutes) ? minutes * 60 * 1000 : TIME_CONTROL_MS;
+  const raw = data && typeof data.friend === 'string' ? data.friend.trim() : '';
+  const friend = raw ? raw.slice(0, 50) : null;
+  return { timeControl, friend };
+}
+
+function newRoom(id, timeControl = TIME_CONTROL_MS, invite = null) {
   return {
-    id, engine: new ChessEngine(), players: [], createdAt: Date.now(),
-    status: 'waiting', clock: { w: TIME_CONTROL_MS, b: TIME_CONTROL_MS },
+    id, engine: new ChessEngine(), players: [], createdAt: Date.now(), timeControl, invite,
+    status: 'waiting', clock: { w: timeControl, b: timeControl },
     turnStartedAt: null, timer: null, drawOfferBy: null, rematchBy: null, lastMove: null
   };
 }
@@ -100,7 +116,7 @@ function startRoom(room) {
     whiteUsername: room.whiteUser,
     blackUsername: room.blackUser,
     clock: room.clock,
-    timeControl: TIME_CONTROL_MS
+    timeControl: room.timeControl
   });
 }
 
@@ -302,26 +318,36 @@ function resume(socket, room) {
 io.on('connection', (socket) => {
   console.log('Connected', socket.id, socket.data.user);
 
-  function findWaitingRoom() {
-    // chỉ ghép vào phòng đang chờ, không ghép với chính tài khoản đang chờ
-    return Object.values(rooms).find(r =>
-      r.status === 'waiting' && r.players.length === 1 && r.players[0].user !== socket.data.user);
+  function findWaitingRoom(timeControl, friend) {
+    const me = socket.data.user;
+    return Object.values(rooms).find(r => {
+      if (r.status !== 'waiting' || r.players.length !== 1 || r.players[0].user === me) return false;
+      // thách đấu: chỉ vào phòng của đúng người bạn đó, đang mời chính mình (không phân biệt hoa thường)
+      if (friend) return r.invite != null && sameName(r.invite, me) && sameName(r.players[0].user, friend);
+      // ghép ngẫu nhiên: phòng công khai, cùng thời gian
+      return r.invite == null && r.timeControl === timeControl;
+    });
   }
 
   function myRoom() {
     return rooms[socket.data.roomId];
   }
 
-  socket.on('joinGame', () => {
+  socket.on('joinGame', (data) => {
     if (socket.data.roomId) leaveRoom(socket);
 
     // đang có ván dở (vd. app bị tắt giữa ván) thì vào lại ván đó
     const resumable = findResumableRoom(socket);
     if (resumable) return resume(socket, resumable);
 
-    let room = findWaitingRoom();
+    const { timeControl, friend } = parseJoinOptions(data);
+    if (friend && sameName(friend, socket.data.user)) {
+      return socket.emit('join_error', { message: 'Không thể tự thách đấu chính mình' });
+    }
+
+    let room = findWaitingRoom(timeControl, friend);
     if (!room) {
-      room = newRoom(`room_${socket.id}_${Date.now()}`);
+      room = newRoom(`room_${socket.id}_${Date.now()}`, timeControl, friend);
       rooms[room.id] = room;
     }
 
@@ -339,7 +365,7 @@ io.on('connection', (socket) => {
     if (room.players.length === 2) {
       startRoom(room);
     } else {
-      socket.emit('waitingForOpponent');
+      socket.emit('waitingForOpponent', { friend: room.invite, timeControl: room.timeControl });
     }
   });
 
@@ -478,7 +504,7 @@ io.on('connection', (socket) => {
     }
     // ván mới: bàn cờ mới, đồng hồ mới, hai bên đổi màu
     room.engine = new ChessEngine();
-    room.clock = { w: TIME_CONTROL_MS, b: TIME_CONTROL_MS };
+    room.clock = { w: room.timeControl, b: room.timeControl };
     room.lastMove = null;
     room.rematchBy = null;
     for (const p of room.players) {

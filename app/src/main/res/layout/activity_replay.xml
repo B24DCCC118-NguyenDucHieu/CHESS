@@ -54,6 +54,17 @@
         android:paddingVertical="8dp"
         android:textAppearance="@style/TextAppearance.Chessena.Secondary" />
 
+    <!-- Nhận xét của phần phân tích cho nước đang xem -->
+    <TextView
+        android:id="@+id/tv_analysis"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingHorizontal="16dp"
+        android:textColor="@color/text_primary"
+        android:textSize="15sp"
+        android:visibility="gone" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -80,6 +91,10 @@
 
         <include
             android:id="@+id/action_last"
+            layout="@layout/item_action" />
+
+        <include
+            android:id="@+id/action_analyse"
             layout="@layout/item_action" />
     </LinearLayout>
 </LinearLayout>

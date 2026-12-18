@@ -1,5 +1,6 @@
 package com.nnk.chessena.ui.screens.puzzle;
 
+import com.nnk.chessena.ui.components.Labels;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.View;
@@ -80,7 +81,7 @@ public class PuzzleActivity extends BaseActivity {
         if (s == null) return;
         Puzzle p = s.puzzle();
 
-        toolbar.setTitle("Câu đố #" + (s.index + 1) + " • " + p.rating);
+        toolbar.setTitle(getString(R.string.puzzle_toolbar, s.index + 1, p.rating));
         tvTitle.setText(p.title);
         tvDescription.setText(p.description);
 
@@ -92,7 +93,7 @@ public class PuzzleActivity extends BaseActivity {
         board.setLastMove(s.lastMove);
         board.setShowCoordinates(settings.showCoordinates);
 
-        String side = p.sideToMove == 'w' ? "Trắng" : "Đen";
+        String side = Labels.color(this, p.sideToMove);
         btnRetry.setVisibility(s.status == PuzzleStatus.WRONG ? View.VISIBLE : View.GONE);
         solvedRow.setVisibility(s.status == PuzzleStatus.SOLVED ? View.VISIBLE : View.GONE);
         btnNext.setVisibility(s.status == PuzzleStatus.SOLVED ? View.VISIBLE : View.GONE);
@@ -100,7 +101,7 @@ public class PuzzleActivity extends BaseActivity {
         switch (s.status) {
             case SOLVING:
                 tvStatus.setVisibility(View.VISIBLE);
-                tvStatus.setText(s.busy ? "Đối thủ đang đi..." : "Đến lượt " + side + " – tìm nước tốt nhất");
+                tvStatus.setText(s.busy ? getString(R.string.puzzle_opponent_moving) : getString(R.string.puzzle_your_turn, side));
                 tvStatus.setTextColor(AppColors.TEXT_SECONDARY);
                 tvStatus.setTextSize(14);
                 tvStatus.setTypeface(null, Typeface.BOLD);

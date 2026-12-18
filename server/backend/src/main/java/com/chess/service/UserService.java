@@ -2,6 +2,7 @@ package com.chess.service;
 
 import com.chess.model.User;
 import com.chess.dto.RegisterRequest;
+import com.chess.dto.UpdateProfileRequest;
 import com.chess.exception.ApiException;
 import org.springframework.http.HttpStatus;
 import com.chess.dto.PlayerRankingDTO;
@@ -75,6 +76,25 @@ public class UserService {
         }
         user.setPassword(encoder.encode(newPassword));
         userRepository.save(user);
+    }
+
+    // -------- SỬA HỒ SƠ --------
+    public User updateProfile(String username, UpdateProfileRequest req) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập đã hết hạn"));
+        String email = req.getEmail().trim().toLowerCase();
+        if (!email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmail(email)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Email đã được đăng ký");
+        }
+        int thisYear = java.time.Year.now().getValue();
+        if (req.getBirthYear() != null && req.getBirthYear() > thisYear) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Năm sinh không hợp lệ");
+        }
+        String nationality = req.getNationality();
+        user.setEmail(email);
+        user.setNationality(nationality == null || nationality.isBlank() ? null : nationality.trim());
+        user.setBirthYear(req.getBirthYear());
+        return userRepository.save(user);
     }
 
     public User findByUsername(String username) {

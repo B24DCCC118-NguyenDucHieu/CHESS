@@ -1,6 +1,7 @@
 package com.chess.service;
 
 import com.chess.dto.RegisterRequest;
+import com.chess.dto.UpdateProfileRequest;
 import com.chess.exception.ApiException;
 import com.chess.model.User;
 import com.chess.repository.UserRepository;
@@ -126,5 +127,60 @@ class UserServiceTest {
         assertThat(encoder.matches("abcdef", u.getPassword())).isTrue();
         assertThat(encoder.matches("123456", u.getPassword())).isFalse();
         verify(users).save(u);
+    }
+
+    private static UpdateProfileRequest profile(String email, String nationality, Integer year) {
+        UpdateProfileRequest r = new UpdateProfileRequest();
+        r.setEmail(email);
+        r.setNationality(nationality);
+        r.setBirthYear(year);
+        return r;
+    }
+
+    @Test
+    void updateProfile_savesTrimmedValues() {
+        User u = existing("123456");
+        u.setEmail("old@test.com");
+
+        service.updateProfile("tester", profile(" New@Test.com ", " Việt Nam ", 2003));
+
+        assertThat(u.getEmail()).isEqualTo("new@test.com");
+        assertThat(u.getNationality()).isEqualTo("Việt Nam");
+        assertThat(u.getBirthYear()).isEqualTo(2003);
+        verify(users).save(u);
+    }
+
+    @Test
+    void updateProfile_keepingOwnEmailIsAllowed() {
+        User u = existing("123456");
+        u.setEmail("me@test.com");
+        when(users.existsByEmail("me@test.com")).thenReturn(true); // chính là email của mình
+
+        service.updateProfile("tester", profile("ME@test.com", "", null));
+
+        assertThat(u.getNationality()).isNull();
+        verify(users).save(u);
+    }
+
+    @Test
+    void updateProfile_emailOfSomeoneElseGives409() {
+        User u = existing("123456");
+        u.setEmail("me@test.com");
+        when(users.existsByEmail("taken@test.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.updateProfile("tester", profile("taken@test.com", null, null)))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Email đã được đăng ký");
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void updateProfile_futureBirthYearIsRejected() {
+        existing("123456");
+        int next = java.time.Year.now().getValue() + 1;
+
+        assertThatThrownBy(() -> service.updateProfile("tester", profile("a@test.com", null, next)))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Năm sinh không hợp lệ");
     }
 }

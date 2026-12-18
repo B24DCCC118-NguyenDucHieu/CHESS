@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.nnk.chessena.R;
+import com.nnk.chessena.data.remote.UserDto;
 import com.nnk.chessena.ui.components.EloChartView;
 import com.nnk.chessena.ui.components.GameWidgets;
 import com.nnk.chessena.ui.navigation.Navigator;
@@ -30,6 +31,7 @@ public class ProfileFragment extends Fragment {
     /** Số ván đang hiện trong lịch sử; bấm "Xem thêm" để tăng */
     private int historyLimit = HISTORY_PAGE;
     private TextView btnMoreHistory;
+    private AlertDialog profileDialog;
 
     public ProfileFragment() {
         super(R.layout.fragment_profile);
@@ -56,6 +58,22 @@ public class ProfileFragment extends Fragment {
         view.findViewById(R.id.btn_login).setOnClickListener(v -> Navigator.openLogin(requireContext()));
         view.findViewById(R.id.btn_logout).setOnClickListener(v -> vm.logout());
         view.findViewById(R.id.btn_change_password).setOnClickListener(v -> showChangePasswordDialog());
+        view.findViewById(R.id.btn_edit_profile).setOnClickListener(v -> showEditProfileDialog());
+        vm.getProfileResult().observe(getViewLifecycleOwner(), event -> {
+            ProfileViewModel.PasswordResult r = event.getContentIfNotHandled();
+            if (r == null) return;
+            if (r.success) {
+                if (profileDialog != null) profileDialog.dismiss();
+                Toast.makeText(requireContext(), r.message, Toast.LENGTH_SHORT).show();
+            } else if (profileDialog != null && profileDialog.isShowing()) {
+                TextView err = profileDialog.findViewById(R.id.tv_profile_error);
+                if (err != null) {
+                    err.setText(r.message);
+                    err.setVisibility(View.VISIBLE);
+                }
+                profileDialog.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(true);
+            }
+        });
         vm.getPasswordResult().observe(getViewLifecycleOwner(), event -> {
             ProfileViewModel.PasswordResult r = event.getContentIfNotHandled();
             if (r == null) return;
@@ -107,13 +125,12 @@ public class ProfileFragment extends Fragment {
             GameWidgets.bindAvatar(tvAvatar, s.username != null ? s.username : "?");
             tvUsername.setText(s.username != null ? s.username : "");
             bindOptional(tvEmail, s.user != null ? s.user.email : null);
-            bindOptional(tvNationality, s.user != null && s.user.nationality != null
-                    ? "Quốc tịch: " + s.user.nationality : null);
+            bindOptional(tvNationality, nationalityLine(s.user));
             tvElo.setText(s.user != null && s.user.elo != null ? String.valueOf(Math.round(s.user.elo)) : "—");
 
-            bindStat(statWins, "Thắng", s.wins(), AppColors.PRIMARY);
-            bindStat(statDraws, "Hoà", s.draws(), AppColors.TEXT_SECONDARY);
-            bindStat(statLosses, "Thua", s.losses(), AppColors.DANGER);
+            bindStat(statWins, getString(R.string.stat_wins), s.wins(), AppColors.PRIMARY);
+            bindStat(statDraws, getString(R.string.stat_draws), s.draws(), AppColors.TEXT_SECONDARY);
+            bindStat(statLosses, getString(R.string.stat_losses), s.losses(), AppColors.DANGER);
 
             progress.setVisibility(s.loading && s.history.isEmpty() ? View.VISIBLE : View.GONE);
             tvError.setVisibility(s.error != null ? View.VISIBLE : View.GONE);
@@ -134,6 +151,18 @@ public class ProfileFragment extends Fragment {
         btnMoreHistory.setText(getString(R.string.profile_more_history, total - historyLimit));
     }
 
+    /** "Quốc tịch: Việt Nam • Năm sinh: 2004" (bỏ phần nào chưa có) */
+    private String nationalityLine(UserDto u) {
+        if (u == null) return null;
+        StringBuilder sb = new StringBuilder();
+        if (u.nationality != null) sb.append(getString(R.string.profile_nationality, u.nationality));
+        if (u.birthYear != null) {
+            if (sb.length() > 0) sb.append(" • ");
+            sb.append(getString(R.string.profile_birth_year, u.birthYear));
+        }
+        return sb.length() > 0 ? sb.toString() : null;
+    }
+
     private static void bindOptional(TextView tv, String text) {
         tv.setVisibility(text != null ? View.VISIBLE : View.GONE);
         tv.setText(text);
@@ -149,11 +178,42 @@ public class ProfileFragment extends Fragment {
         tvLabel.setTextSize(13);
     }
 
+    /** Hộp thoại sửa email / quốc tịch / năm sinh, điền sẵn giá trị hiện tại. */
+    private void showEditProfileDialog() {
+        ProfileUiState s = vm.getState().getValue();
+        UserDto u = s != null ? s.user : null;
+        View form = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_edit_profile, null);
+        TextView etEmail = form.findViewById(R.id.et_email);
+        GameWidgets.latinKeyboard(etEmail);
+        TextView etNationality = form.findViewById(R.id.et_nationality);
+        TextView etBirthYear = form.findViewById(R.id.et_birth_year);
+        TextView tvError = form.findViewById(R.id.tv_profile_error);
+        if (u != null) {
+            etEmail.setText(u.email != null ? u.email : "");
+            etNationality.setText(u.nationality != null ? u.nationality : "");
+            etBirthYear.setText(u.birthYear != null ? String.valueOf(u.birthYear) : "");
+        }
+        profileDialog = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.action_edit_profile)
+                .setView(form)
+                .setPositiveButton(R.string.action_save, null) // gán sau để không tự đóng khi có lỗi
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+        profileDialog.setOnDismissListener(d -> profileDialog = null);
+        profileDialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
+            tvError.setVisibility(View.GONE);
+            v.setEnabled(false);
+            vm.updateProfile(etEmail.getText().toString(), etNationality.getText().toString(),
+                    etBirthYear.getText().toString());
+        });
+    }
+
     private void showChangePasswordDialog() {
         View form = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_change_password, null);
         TextView etOld = form.findViewById(R.id.et_old_password);
         TextView etNew = form.findViewById(R.id.et_new_password);
         TextView etConfirm = form.findViewById(R.id.et_confirm_password);
+        GameWidgets.latinKeyboard(etOld, etNew, etConfirm);
         TextView tvError = form.findViewById(R.id.tv_password_error);
         passwordDialog = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.action_change_password)
@@ -172,6 +232,7 @@ public class ProfileFragment extends Fragment {
     @Override
     public void onDestroyView() {
         if (passwordDialog != null) passwordDialog.dismiss();
+        if (profileDialog != null) profileDialog.dismiss();
         super.onDestroyView();
     }
 }

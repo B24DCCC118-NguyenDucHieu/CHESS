@@ -29,10 +29,10 @@ public class LearnFragment extends Fragment {
 
     private static final class Lesson {
         final char piece;
-        final String name;
-        final String text;
+        final int name;
+        final int text;
 
-        Lesson(char piece, String name, String text) {
+        Lesson(char piece, int name, int text) {
             this.piece = piece;
             this.name = name;
             this.text = text;
@@ -40,20 +40,21 @@ public class LearnFragment extends Fragment {
     }
 
     private static final Lesson[] LESSONS = {
-            new Lesson('k', "Vua", "Đi 1 ô theo mọi hướng. Có thể nhập thành nếu Vua và Xe chưa di chuyển, giữa chúng không có quân nào và Vua không bị chiếu hay đi qua ô bị tấn công. Vua không bao giờ được đi vào ô bị tấn công."),
-            new Lesson('q', "Hậu", "Quân mạnh nhất: đi bao nhiêu ô cũng được theo hàng ngang, dọc và đường chéo."),
-            new Lesson('r', "Xe", "Đi thẳng theo hàng ngang hoặc hàng dọc, không giới hạn số ô."),
-            new Lesson('b', "Tượng", "Đi chéo không giới hạn số ô, luôn ở trên ô cùng màu."),
-            new Lesson('n', "Mã", "Đi hình chữ L (2 ô + 1 ô) và là quân duy nhất nhảy qua được quân khác."),
-            new Lesson('p', "Tốt", "Đi thẳng 1 ô (nước đầu được đi 2 ô), ăn chéo 1 ô. Ăn được Tốt vừa đi 2 ô ngay nước kế tiếp (bắt qua đường). Lên tới hàng cuối thì được phong cấp."),
+            new Lesson('k', R.string.piece_king, R.string.learn_king),
+            new Lesson('q', R.string.piece_queen, R.string.learn_queen),
+            new Lesson('r', R.string.piece_rook, R.string.learn_rook),
+            new Lesson('b', R.string.piece_bishop, R.string.learn_bishop),
+            new Lesson('n', R.string.piece_knight, R.string.learn_knight),
+            new Lesson('p', R.string.piece_pawn, R.string.learn_pawn),
     };
 
-    private static final String[][] RULES = {
-            {"Mục tiêu", "Chiếu hết Vua đối phương: Vua bị tấn công (\"Chiếu!\") mà không còn nước nào thoát. Không được đi nước để Vua của mình bị chiếu."},
-            {"Hoà cờ", "Hết nước đi mà Vua không bị chiếu (pat), không đủ quân để chiếu hết, 50 nước không ăn quân hay đi Tốt, hoặc lặp lại một thế cờ 3 lần."},
-            {"Nhập thành", "Bấm vào Vua rồi chọn ô cách 2 ô về phía Xe. Xe sẽ tự nhảy sang ô bên cạnh Vua."},
-            {"Phong cấp", "Khi Tốt đi tới hàng cuối, chọn Hậu, Xe, Tượng hoặc Mã. Máy luôn chọn Hậu."},
-            {"Thời gian", "Mỗi bên có đồng hồ riêng; hết giờ là thua."},
+    /** {tiêu đề, nội dung} – id chuỗi */
+    private static final int[][] RULES = {
+            {R.string.rule_goal_title, R.string.rule_goal},
+            {R.string.rule_draw_title, R.string.rule_draw},
+            {R.string.rule_castle_title, R.string.rule_castle},
+            {R.string.rule_promo_title, R.string.rule_promo},
+            {R.string.rule_time_title, R.string.rule_time},
     };
 
     private int selected = 0;
@@ -82,7 +83,7 @@ public class LearnFragment extends Fragment {
             View item = inflater.inflate(R.layout.item_lesson, lessonsRow, false);
             ImageView iv = item.findViewById(R.id.iv_piece);
             iv.setImageResource(ChessBoardView.pieceDrawable("w" + LESSONS[i].piece));
-            iv.setContentDescription(LESSONS[i].name);
+            iv.setContentDescription(getString(LESSONS[i].name));
             ((TextView) item.findViewById(R.id.tv_name)).setText(LESSONS[i].name);
             item.setOnClickListener(v -> {
                 selected = index;
@@ -93,7 +94,7 @@ public class LearnFragment extends Fragment {
         }
 
         LinearLayout rules = view.findViewById(R.id.rules_container);
-        for (String[] rule : RULES) {
+        for (int[] rule : RULES) {
             View item = inflater.inflate(R.layout.item_rule, rules, false);
             ((TextView) item.findViewById(R.id.tv_title)).setText(rule[0]);
             ((TextView) item.findViewById(R.id.tv_body)).setText(rule[1]);

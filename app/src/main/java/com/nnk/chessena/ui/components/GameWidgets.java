@@ -1,5 +1,6 @@
 package com.nnk.chessena.ui.components;
 
+import com.nnk.chessena.R;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.drawable.GradientDrawable;
@@ -84,7 +85,7 @@ public final class GameWidgets {
         row.setPadding(pad, dp(context, 8), pad, 0);
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
-                .setTitle("Phong cấp tốt")
+                .setTitle(context.getString(R.string.promotion_title))
                 .setView(row)
                 .setCancelable(false)
                 .create();
@@ -109,14 +110,30 @@ public final class GameWidgets {
         return dialog;
     }
 
-    /** Hộp thoại kết thúc ván: nút chơi lại (nếu có) + nút "Thoát". */
+    /** Hộp thoại kết thúc ván: nút chơi lại (nếu có) + nút context.getString(R.string.action_exit). */
     public static AlertDialog showGameOverDialog(Context context, String title, String message,
                                                  String rematchLabel, Runnable onRematch, Runnable onExit) {
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
                 .setTitle(title)
                 .setMessage(message)
                 .setCancelable(false)
-                .setNegativeButton("Thoát", (d, w) -> onExit.run());
+                .setNegativeButton(context.getString(R.string.action_exit), (d, w) -> onExit.run());
+        if (onRematch != null) builder.setPositiveButton(rematchLabel, (d, w) -> onRematch.run());
+        AlertDialog dialog = builder.show();
+        dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(AppColors.TEXT_SECONDARY);
+        return dialog;
+    }
+
+    /** Như trên, thêm một nút ở giữa (vd "Phân tích"). */
+    public static AlertDialog showGameOverDialog(Context context, String title, String message,
+                                                 String rematchLabel, Runnable onRematch, Runnable onExit,
+                                                 String extraLabel, Runnable onExtra) {
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
+                .setTitle(title)
+                .setMessage(message)
+                .setCancelable(false)
+                .setNegativeButton(context.getString(R.string.action_exit), (d, w) -> onExit.run())
+                .setNeutralButton(extraLabel, (d, w) -> onExtra.run());
         if (onRematch != null) builder.setPositiveButton(rematchLabel, (d, w) -> onRematch.run());
         AlertDialog dialog = builder.show();
         dialog.getButton(DialogInterface.BUTTON_NEGATIVE).setTextColor(AppColors.TEXT_SECONDARY);
@@ -130,9 +147,17 @@ public final class GameWidgets {
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton(confirm, (d, w) -> onConfirm.run())
-                .setNegativeButton("Huỷ", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show();
         dialog.getButton(DialogInterface.BUTTON_POSITIVE).setTextColor(AppColors.DANGER);
         return dialog;
+    }
+
+    /**
+     * Ô chỉ nhận chữ không dấu (tên đăng nhập, mật khẩu, email): gợi ý bàn phím tiếng Anh,
+     * nếu không khi app ở tiếng Việt bàn phím Telex sẽ biến "tester" thành "tểt".
+     */
+    public static void latinKeyboard(android.widget.TextView... fields) {
+        for (android.widget.TextView f : fields) f.setImeHintLocales(new android.os.LocaleList(java.util.Locale.US));
     }
 }

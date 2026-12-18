@@ -6,6 +6,7 @@ import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
 import retrofit2.http.POST;
+import retrofit2.http.PUT;
 import retrofit2.http.Path;
 
 /** Các endpoint Spring Boot (cổng 8080). */
@@ -22,6 +23,9 @@ public interface ApiService {
 
     @GET("api/user/me")
     Call<UserDto> me();
+
+    @PUT("api/user/me")
+    Call<UserDto> updateProfile(@Body UpdateProfileRequest body);
 
     @GET("api/match/history/{username}")
     Call<List<MatchItem>> history(@Path("username") String username);

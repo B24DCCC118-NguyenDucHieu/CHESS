@@ -125,6 +125,8 @@ public class PuzzleViewModel extends AndroidViewModel {
             solved.add(p.id);
             s.solvedIds = solved;
             progress.markSolved(p.id);
+            long today = Puzzles.today();
+            if (current().index == Puzzles.dailyIndex(today)) progress.markDailySolved(today);
             state.setValue(s);
             return;
         }

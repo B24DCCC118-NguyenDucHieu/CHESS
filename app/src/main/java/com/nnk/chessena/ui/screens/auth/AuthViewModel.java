@@ -1,5 +1,6 @@
 package com.nnk.chessena.ui.screens.auth;
 
+import com.nnk.chessena.R;
 import android.app.Application;
 
 import androidx.annotation.NonNull;
@@ -34,7 +35,7 @@ public class AuthViewModel extends AndroidViewModel {
 
     public void login(String username, String password) {
         if (username.trim().isEmpty() || password.trim().isEmpty()) {
-            state.setValue(AuthUiState.error("Vui lòng nhập tên đăng nhập và mật khẩu"));
+            state.setValue(AuthUiState.error(ChessenaApp.text(R.string.auth_missing_credentials)));
             return;
         }
         state.setValue(AuthUiState.loading());
@@ -53,9 +54,9 @@ public class AuthViewModel extends AndroidViewModel {
 
     public void register(String username, String email, String password, String confirm,
                          String nationality, String birthYear) {
-        String err = validate(username, email, password, confirm, birthYear);
+        Integer err = validate(username, email, password, confirm, birthYear);
         if (err != null) {
-            state.setValue(AuthUiState.error(err));
+            state.setValue(AuthUiState.error(ChessenaApp.text(err)));
             return;
         }
         state.setValue(AuthUiState.loading());
@@ -70,7 +71,7 @@ public class AuthViewModel extends AndroidViewModel {
         repo.register(req, new ChessRepository.Callback<UserDto>() {
             @Override
             public void onSuccess(UserDto data) {
-                state.setValue(AuthUiState.success("Đăng ký thành công! Chào mừng " + data.username + "."));
+                state.setValue(AuthUiState.success(ChessenaApp.text(R.string.auth_register_success, data.username)));
             }
 
             @Override
@@ -86,20 +87,20 @@ public class AuthViewModel extends AndroidViewModel {
         state.setValue(new AuthUiState(s.loading, null, s.success, s.info));
     }
 
-    /** Kiểm tra dữ liệu đăng ký, trả về thông báo lỗi hoặc null nếu hợp lệ. */
-    public static String validate(String username, String email, String password, String confirm, String birthYear) {
-        if (username.trim().length() < 3) return "Tên đăng nhập phải có ít nhất 3 ký tự";
+    /** Kiểm tra dữ liệu đăng ký, trả về id chuỗi thông báo lỗi hoặc null nếu hợp lệ. */
+    public static Integer validate(String username, String email, String password, String confirm, String birthYear) {
+        if (username.trim().length() < 3) return R.string.val_username_short;
         if (!USERNAME.matcher(username.trim()).matches())
-            return "Tên đăng nhập dài tối đa 20 ký tự, chỉ gồm chữ không dấu, số, dấu _ hoặc .";
-        if (!EMAIL.matcher(email.trim()).matches()) return "Email không hợp lệ";
-        if (password.length() < 6) return "Mật khẩu phải có ít nhất 6 ký tự";
-        if (password.length() > 72) return "Mật khẩu dài tối đa 72 ký tự";
-        if (!password.equals(confirm)) return "Mật khẩu nhập lại không khớp";
+            return R.string.val_username_format;
+        if (!EMAIL.matcher(email.trim()).matches()) return R.string.val_email;
+        if (password.length() < 6) return R.string.val_password_short;
+        if (password.length() > 72) return R.string.val_password_long;
+        if (!password.equals(confirm)) return R.string.val_password_mismatch;
         if (!birthYear.trim().isEmpty()) {
             Integer year = parseIntOrNull(birthYear);
             int y = year != null ? year : 0;
             if (y < 1900 || y > java.util.Calendar.getInstance().get(java.util.Calendar.YEAR))
-                return "Năm sinh không hợp lệ";
+                return R.string.val_birth_year;
         }
         return null;
     }

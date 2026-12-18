@@ -13,6 +13,7 @@ import com.nnk.chessena.data.local.SavedGameStore;
 import com.nnk.chessena.engine.ChessAI;
 import com.nnk.chessena.engine.ChessEngine;
 import com.nnk.chessena.engine.Difficulty;
+import com.nnk.chessena.engine.GameOver;
 import com.nnk.chessena.engine.Move;
 import com.nnk.chessena.engine.MoveResult;
 import com.nnk.chessena.engine.Square;
@@ -187,15 +188,24 @@ public class GameViewModel extends ViewModel {
             ownsSave = false;
             return;
         }
+        store.save(new SavedGameStore.SavedGame(config.mode.name(), config.difficulty.name(), playerColor,
+                config.minutes, uciMoves(), whiteMillis, blackMillis, flipped, gameId));
+        ownsSave = true;
+    }
+
+    /** Các nước đã đi dạng UCI cách nhau bởi dấu cách – để lưu ván và để phân tích. */
+    public String uciMoves() {
         StringBuilder moves = new StringBuilder();
         for (PlayedMove m : played) {
             if (moves.length() > 0) moves.append(' ');
             moves.append(uci(m.from)).append(uci(m.to));
             if (m.promotion != 0) moves.append(m.promotion);
         }
-        store.save(new SavedGameStore.SavedGame(config.mode.name(), config.difficulty.name(), playerColor,
-                config.minutes, moves.toString(), whiteMillis, blackMillis, flipped, gameId));
-        ownsSave = true;
+        return moves.toString();
+    }
+
+    public char getPlayerColor() {
+        return playerColor;
     }
 
     private static String uci(Square s) {
@@ -263,7 +273,7 @@ public class GameViewModel extends ViewModel {
                 handler.post(() -> {
                     if (cleared || generation != aiGeneration) return;
                     if (best == null) {
-                        engine.endGame(playerColor, "Máy hết nước đi – bạn thắng!");
+                        engine.endGame(playerColor, GameOver.Reason.NO_MOVES);
                         stopClock();
                         publish(null, Collections.emptyList(), current().lastMove, false);
                     } else {
@@ -288,11 +298,53 @@ public class GameViewModel extends ViewModel {
         });
     }
 
+    /** Kết quả khi xin hoà */
+    public enum DrawAnswer { ACCEPTED, DECLINED, TOO_EARLY, NOT_NOW }
+
+    /** Máy chỉ nhận hoà sau ít nhất ngần này nước (mỗi bên 5 nước) */
+    static final int DRAW_MIN_PLIES = 10;
+    /** Máy nhận hoà nếu nó không hơn quá nửa con Tốt (điểm theo góc nhìn của máy, đơn vị 1/100 Tốt) */
+    static final int DRAW_MAX_AI_ADVANTAGE = 50;
+
+    /** Quy tắc nhận hoà của máy – tách riêng để test. */
+    static DrawAnswer aiDrawAnswer(int aiAdvantage, int plies) {
+        if (plies < DRAW_MIN_PLIES) return DrawAnswer.TOO_EARLY;
+        return aiAdvantage <= DRAW_MAX_AI_ADVANTAGE ? DrawAnswer.ACCEPTED : DrawAnswer.DECLINED;
+    }
+
+    /**
+     * Xin hoà. Hai người chơi: cả hai đã đồng ý ngay trên máy nên hoà luôn.
+     * Đấu máy: máy đánh giá thế cờ, chỉ nhận khi nó không đang thắng thế.
+     */
+    public DrawAnswer offerDraw() {
+        GameUiState s = current();
+        if (engine.getGameOver() != null || engine.getPendingPromotion() != null || s.aiThinking
+                || !isHumanTurn()) {
+            return DrawAnswer.NOT_NOW;
+        }
+        DrawAnswer answer;
+        if (config.mode == GameMode.LOCAL) {
+            answer = DrawAnswer.ACCEPTED;
+        } else {
+            char ai = playerColor == 'w' ? 'b' : 'w';
+            int eval = ChessAI.evaluateBoard(engine); // dương = Trắng hơn
+            answer = aiDrawAnswer(ai == 'w' ? eval : -eval, played.size());
+        }
+        if (answer == DrawAnswer.ACCEPTED) {
+            engine.endGame(GameOver.DRAW, GameOver.Reason.AGREED_DRAW);
+            resigned = true; // giống đầu hàng: ván kết thúc theo thoả thuận nên không cho hoàn tác
+            cancelAi();
+            stopClock();
+            publish(null, Collections.emptyList(), current().lastMove, false);
+        }
+        return answer;
+    }
+
     public void resign() {
         if (engine.getGameOver() != null) return;
         char loser = config.mode == GameMode.AI ? playerColor : engine.getTurn();
         char winner = loser == 'w' ? 'b' : 'w';
-        engine.endGame(winner, colorName(loser) + " xin thua");
+        engine.endGame(winner, GameOver.Reason.RESIGN);
         resigned = true;
         cancelAi();
         stopClock();
@@ -392,7 +444,7 @@ public class GameViewModel extends ViewModel {
                     char loser = whiteMillis <= 0 ? 'w' : 'b';
                     whiteMillis = Math.max(0, whiteMillis);
                     blackMillis = Math.max(0, blackMillis);
-                    engine.endGame(loser == 'w' ? 'b' : 'w', colorName(loser) + " hết giờ");
+                    engine.endGame(loser == 'w' ? 'b' : 'w', GameOver.Reason.TIMEOUT);
                     cancelAi();
                     publish(null, Collections.emptyList(), current().lastMove, false);
                     return;
@@ -447,9 +499,5 @@ public class GameViewModel extends ViewModel {
         stopClock();
         handler.removeCallbacksAndMessages(null);
         executor.shutdownNow();
-    }
-
-    public static String colorName(char c) {
-        return c == 'w' ? "Trắng" : "Đen";
     }
 }

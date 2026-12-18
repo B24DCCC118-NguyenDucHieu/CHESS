@@ -1,5 +1,6 @@
 package com.nnk.chessena.ui.screens.home;
 
+import com.nnk.chessena.ui.components.Labels;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageView;
@@ -61,13 +62,13 @@ public class HomeFragment extends Fragment {
         setupTile(tileResume, R.drawable.ic_play_arrow, getString(R.string.home_resume_title), "",
                 () -> Navigator.openSavedGame(requireContext()));
 
-        setupTile(view.findViewById(R.id.tile_bot), R.drawable.ic_smart_toy, "Chơi với máy", "5 mức độ • AI negamax",
+        setupTile(view.findViewById(R.id.tile_bot), R.drawable.ic_smart_toy, getString(R.string.mode_ai), getString(R.string.home_bot_subtitle),
                 () -> Navigator.openSetup(requireContext(), GameMode.AI));
-        setupTile(view.findViewById(R.id.tile_local), R.drawable.ic_groups, "Hai người chơi", "Chơi chung một điện thoại",
+        setupTile(view.findViewById(R.id.tile_local), R.drawable.ic_groups, getString(R.string.mode_local), getString(R.string.home_local_subtitle),
                 () -> Navigator.openSetup(requireContext(), GameMode.LOCAL));
-        setupTile(view.findViewById(R.id.tile_puzzle), R.drawable.ic_extension, "Câu đố", "Rèn chiến thuật mỗi ngày",
+        setupTile(view.findViewById(R.id.tile_puzzle), R.drawable.ic_extension, getString(R.string.home_puzzle_title), getString(R.string.home_puzzle_subtitle),
                 () -> selectTab(R.id.nav_puzzles));
-        setupTile(view.findViewById(R.id.tile_learn), R.drawable.ic_school, "Học cờ", "Cách đi quân & luật chơi",
+        setupTile(view.findViewById(R.id.tile_learn), R.drawable.ic_school, getString(R.string.home_learn_title), getString(R.string.home_learn_subtitle),
                 () -> selectTab(R.id.nav_learn));
 
         vm.getState().observe(getViewLifecycleOwner(), this::render);
@@ -89,14 +90,14 @@ public class HomeFragment extends Fragment {
         } else {
             String level;
             try {
-                level = Difficulty.valueOf(g.difficulty).label;
+                level = Labels.difficulty(requireContext(), Difficulty.valueOf(g.difficulty));
             } catch (IllegalArgumentException e) {
                 level = "?";
             }
             what = getString(R.string.home_resume_ai, level);
         }
         ((TextView) tileResume.findViewById(R.id.tv_subtitle))
-                .setText(getString(R.string.home_resume_subtitle, what, g.moveCount()));
+                .setText(getResources().getQuantityString(R.plurals.home_resume_subtitle, g.moveCount(), what, g.moveCount()));
     }
 
     private void selectTab(int id) {
@@ -119,15 +120,15 @@ public class HomeFragment extends Fragment {
             GameWidgets.bindAvatar(tvAvatar, s.username != null ? s.username : "?");
         }
         tvOnlineSubtitle.setText(s.loggedIn
-                ? "Ghép trận ngẫu nhiên với người chơi khác • Tính Elo"
-                : "Đăng nhập để thi đấu với người chơi khác");
+                ? getString(R.string.home_online_subtitle)
+                : getString(R.string.home_online_login));
 
         boolean showStats = s.loggedIn && !s.history.isEmpty();
         statsSection.setVisibility(showStats ? View.VISIBLE : View.GONE);
         if (showStats) {
-            bindStat(statPlayed, "Ván đã chơi", String.valueOf(s.history.size()));
-            bindStat(statWins, "Thắng", String.valueOf(s.wins()));
-            bindStat(statRate, "Tỉ lệ thắng", (s.wins() * 100 / s.history.size()) + "%");
+            bindStat(statPlayed, getString(R.string.stat_played), String.valueOf(s.history.size()));
+            bindStat(statWins, getString(R.string.stat_wins), String.valueOf(s.wins()));
+            bindStat(statRate, getString(R.string.stat_win_rate), (s.wins() * 100 / s.history.size()) + "%");
         }
     }
 

@@ -1,5 +1,7 @@
 package com.nnk.chessena.ui.screens.puzzle;
 
+import androidx.annotation.StringRes;
+
 import java.util.List;
 
 /**
@@ -8,18 +10,24 @@ import java.util.List;
  */
 public final class Puzzle {
     public final int id;
-    public final String title;
-    public final String description;
+    /** Tên và mô tả (id chuỗi trong strings.xml, để đổi được ngôn ngữ) */
+    @StringRes
+    public final int title;
+    @StringRes
+    public final int description;
+    /** Lời giải kết thúc bằng chiếu hết */
+    public final boolean mate;
     public final String fen;
     public final char sideToMove;
     public final List<String> solution;
     public final int rating;
 
-    public Puzzle(int id, String title, String description, String fen, char sideToMove,
+    public Puzzle(int id, @StringRes int title, @StringRes int description, boolean mate, String fen, char sideToMove,
                   List<String> solution, int rating) {
         this.id = id;
         this.title = title;
         this.description = description;
+        this.mate = mate;
         this.fen = fen;
         this.sideToMove = sideToMove;
         this.solution = solution;

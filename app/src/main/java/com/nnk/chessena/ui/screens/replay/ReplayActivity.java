@@ -1,5 +1,6 @@
 package com.nnk.chessena.ui.screens.replay;
 
+import com.nnk.chessena.ui.components.Labels;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageView;
@@ -13,14 +14,19 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.nnk.chessena.ChessenaApp;
 import com.nnk.chessena.R;
 import com.nnk.chessena.data.local.AppSettings;
+import com.nnk.chessena.engine.GameAnalysis;
+import com.nnk.chessena.engine.MoveRecord;
 import com.nnk.chessena.ui.components.ChessBoardView;
 import com.nnk.chessena.ui.components.GameWidgets;
 import com.nnk.chessena.ui.components.MoveListAdapter;
 import com.nnk.chessena.ui.components.PlayerBarView;
 import com.nnk.chessena.ui.navigation.BaseActivity;
+import com.nnk.chessena.ui.theme.AppColors;
 import com.nnk.chessena.ui.theme.BoardColors;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 /** Xem lại một ván online trong Lịch sử đấu, đi tới / lùi từng nước. */
@@ -32,6 +38,10 @@ public class ReplayActivity extends BaseActivity {
     public static final String EXTRA_REASON = "reason";
     /** 'b' nếu người xem cầm Đen (lật bàn cho đúng phía mình) */
     public static final String EXTRA_MY_COLOR = "my_color";
+    /** Dòng kết quả có sẵn (ván offline), dùng thay cho EXTRA_RESULT + EXTRA_REASON */
+    public static final String EXTRA_RESULT_TEXT = "result_text";
+    /** true = bắt đầu phân tích ngay khi mở */
+    public static final String EXTRA_AUTO_ANALYSE = "auto_analyse";
 
     private ReplayViewModel vm;
     private AppSettings settings = new AppSettings();
@@ -43,6 +53,8 @@ public class ReplayActivity extends BaseActivity {
     private PlayerBarView barBottom;
     private ChessBoardView board;
     private TextView tvPosition;
+    private TextView tvAnalysis;
+    private ReplayAnalysisState analysis;
     private String white;
     private String black;
     private boolean flipped;
@@ -60,7 +72,8 @@ public class ReplayActivity extends BaseActivity {
         toolbar.setTitle(R.string.replay_title);
         toolbar.setNavigationOnClickListener(v -> finish());
 
-        ((TextView) findViewById(R.id.tv_result)).setText(resultText(
+        String fixedResult = getIntent().getStringExtra(EXTRA_RESULT_TEXT);
+        ((TextView) findViewById(R.id.tv_result)).setText(fixedResult != null ? fixedResult : resultText(
                 getIntent().getStringExtra(EXTRA_RESULT), getIntent().getStringExtra(EXTRA_REASON)));
 
         movesView = findViewById(R.id.rv_moves);
@@ -79,6 +92,13 @@ public class ReplayActivity extends BaseActivity {
         setupAction(R.id.action_prev, R.drawable.ic_chevron_left, getString(R.string.replay_prev), vm::previous);
         setupAction(R.id.action_next, R.drawable.ic_chevron_right, getString(R.string.replay_next), vm::next);
         setupAction(R.id.action_last, R.drawable.ic_last_page, getString(R.string.replay_last), vm::last);
+        setupAction(R.id.action_analyse, R.drawable.ic_lightbulb, getString(R.string.action_analyse), vm::analyse);
+        tvAnalysis = findViewById(R.id.tv_analysis);
+        if (getIntent().getBooleanExtra(EXTRA_AUTO_ANALYSE, false)) vm.analyse();
+        vm.getAnalysis().observe(this, a -> {
+            analysis = a;
+            render();
+        });
 
         ChessenaApp.from(this).getSettings().getSettings().observe(this, s -> {
             settings = s;
@@ -101,7 +121,7 @@ public class ReplayActivity extends BaseActivity {
     private void render() {
         ReplayUiState s = state;
         if (s == null) return;
-        if (moveAdapter.submit(s.moves) && !s.moves.isEmpty()) {
+        if (moveAdapter.submit(annotated(s.moves)) && !s.moves.isEmpty()) {
             movesView.scrollToPosition(s.moves.size() - 1);
         }
         int whiteAdv = GameWidgets.materialValue(s.blackLost) - GameWidgets.materialValue(s.whiteLost);
@@ -124,6 +144,70 @@ public class ReplayActivity extends BaseActivity {
         setEnabled(R.id.action_prev, s.index > 0);
         setEnabled(R.id.action_next, s.index < s.total);
         setEnabled(R.id.action_last, s.index < s.total);
+        setEnabled(R.id.action_analyse, analysis == null && s.total > 0);
+        renderAnalysis(s);
+    }
+
+    /** Thêm ký hiệu ?? / ? / ?! vào danh sách nước sau khi đã phân tích. */
+    private List<MoveRecord> annotated(List<MoveRecord> moves) {
+        if (analysis == null || !analysis.finished) return moves;
+        List<MoveRecord> out = new ArrayList<>(moves.size());
+        for (int i = 0; i < moves.size(); i++) {
+            MoveRecord m = moves.get(i);
+            String symbol = i < analysis.notes.size() ? analysis.notes.get(i).quality.symbol : "";
+            out.add(symbol.isEmpty() ? m : new MoveRecord(m.notation + symbol, m.color));
+        }
+        return out;
+    }
+
+    private void renderAnalysis(ReplayUiState s) {
+        ReplayAnalysisState a = analysis;
+        if (a == null) {
+            tvAnalysis.setVisibility(s.total > 0 ? View.VISIBLE : View.GONE);
+            tvAnalysis.setTextColor(AppColors.TEXT_SECONDARY);
+            tvAnalysis.setText(R.string.analysis_hint);
+            return;
+        }
+        tvAnalysis.setVisibility(View.VISIBLE);
+        if (a.running) {
+            tvAnalysis.setTextColor(AppColors.TEXT_SECONDARY);
+            tvAnalysis.setText(getString(R.string.analysis_running, a.done, a.total));
+            return;
+        }
+        if (s.index == 0 || s.index > a.notes.size()) {
+            List<GameAnalysis.MoveNote> n = a.notes;
+            tvAnalysis.setTextColor(AppColors.TEXT_PRIMARY);
+            tvAnalysis.setText(getString(R.string.analysis_summary,
+                    GameAnalysis.count(n, 'w', GameAnalysis.Quality.BLUNDER),
+                    GameAnalysis.count(n, 'w', GameAnalysis.Quality.MISTAKE),
+                    GameAnalysis.count(n, 'w', GameAnalysis.Quality.INACCURACY),
+                    GameAnalysis.count(n, 'b', GameAnalysis.Quality.BLUNDER),
+                    GameAnalysis.count(n, 'b', GameAnalysis.Quality.MISTAKE),
+                    GameAnalysis.count(n, 'b', GameAnalysis.Quality.INACCURACY)));
+            return;
+        }
+        GameAnalysis.MoveNote note = a.notes.get(s.index - 1);
+        String text = getString(R.string.analysis_note, note.played, note.quality.symbol, Labels.quality(this, note.quality));
+        if (note.bestNotation != null && note.quality != GameAnalysis.Quality.GOOD) {
+            text += "\n" + getString(R.string.analysis_better, note.bestNotation);
+        }
+        tvAnalysis.setText(text);
+        tvAnalysis.setTextColor(colorFor(note.quality));
+    }
+
+    private static int colorFor(GameAnalysis.Quality q) {
+        switch (q) {
+            case BLUNDER:
+                return AppColors.DANGER;
+            case MISTAKE:
+                return 0xFFE8913A; // cam
+            case INACCURACY:
+                return AppColors.GOLD;
+            case BEST:
+                return AppColors.PRIMARY;
+            default:
+                return AppColors.TEXT_PRIMARY;
+        }
     }
 
     private void setEnabled(int id, boolean enabled) {

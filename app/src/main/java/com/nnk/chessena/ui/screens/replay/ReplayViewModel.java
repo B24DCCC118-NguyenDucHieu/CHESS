@@ -5,12 +5,15 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
 import com.nnk.chessena.engine.ChessEngine;
+import com.nnk.chessena.engine.GameAnalysis;
 import com.nnk.chessena.engine.Move;
 import com.nnk.chessena.engine.MoveResult;
 import com.nnk.chessena.ui.screens.puzzle.Puzzles;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Xem lại ván đã đấu: nhận chuỗi nước "e2e4 e7e5 ... a7a8q", cho engine đi lại một lượt
@@ -21,6 +24,56 @@ public class ReplayViewModel extends ViewModel {
     private final List<ReplayUiState> positions = new ArrayList<>();
     private final MutableLiveData<ReplayUiState> state = new MutableLiveData<>();
     private boolean loaded = false;
+    private String uciMoves;
+
+    private final MutableLiveData<ReplayAnalysisState> analysis = new MutableLiveData<>();
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private volatile boolean cleared = false;
+
+    public LiveData<ReplayAnalysisState> getAnalysis() {
+        return analysis;
+    }
+
+    /** Phân tích cả ván trên luồng nền (chỉ chạy một lần), cập nhật tiến độ sau mỗi nước. */
+    public void analyse() {
+        if (analysis.getValue() != null || uciMoves == null) return;
+        ReplayAnalysisState start = new ReplayAnalysisState();
+        start.running = true;
+        start.total = positions.size() - 1;
+        analysis.setValue(start);
+        final String moves = uciMoves;
+        executor.execute(() -> {
+            List<GameAnalysis.MoveNote> notes = GameAnalysis.analyse(moves, GameAnalysis.DEFAULT_DEPTH,
+                    new GameAnalysis.Listener() {
+                        @Override
+                        public void onProgress(int done, int total) {
+                            ReplayAnalysisState p = new ReplayAnalysisState();
+                            p.running = true;
+                            p.done = done;
+                            p.total = total;
+                            analysis.postValue(p);
+                        }
+
+                        @Override
+                        public boolean isCancelled() {
+                            return cleared;
+                        }
+                    });
+            if (cleared) return;
+            ReplayAnalysisState end = new ReplayAnalysisState();
+            end.finished = true;
+            end.done = notes.size();
+            end.total = notes.size();
+            end.notes = notes;
+            analysis.postValue(end);
+        });
+    }
+
+    @Override
+    protected void onCleared() {
+        cleared = true;
+        executor.shutdownNow();
+    }
 
     public LiveData<ReplayUiState> getState() {
         return state;
@@ -30,6 +83,7 @@ public class ReplayViewModel extends ViewModel {
     public void load(String uciMoves) {
         if (loaded) return;
         loaded = true;
+        this.uciMoves = uciMoves;
         positions.addAll(buildPositions(uciMoves));
         state.setValue(positions.get(positions.size() - 1)); // mở ra ở thế cờ cuối ván
     }

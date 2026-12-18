@@ -1,5 +1,6 @@
 package com.nnk.chessena.ui.screens.settings;
 
+import com.nnk.chessena.ui.components.Labels;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -9,6 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.nnk.chessena.BuildConfig;
 import com.nnk.chessena.ChessenaApp;
@@ -50,9 +52,18 @@ public class SettingsActivity extends BaseActivity {
         LinearLayout themeRow = findViewById(R.id.theme_row);
         for (BoardTheme t : BoardTheme.values()) themeRow.addView(createThemeOption(t));
 
-        swSound = setupToggle(R.id.toggle_sound, "Âm thanh", "Tiếng đi quân và ăn quân", v -> store.setSound(v));
-        swCoords = setupToggle(R.id.toggle_coords, "Hiện toạ độ", "a–h, 1–8 trên bàn cờ", v -> store.setCoordinates(v));
-        swHighlight = setupToggle(R.id.toggle_highlight, "Gợi ý nước đi", "Hiện các ô quân có thể đi", v -> store.setHighlight(v));
+        swSound = setupToggle(R.id.toggle_sound, getString(R.string.settings_sound), getString(R.string.settings_sound_sub), v -> store.setSound(v));
+        swCoords = setupToggle(R.id.toggle_coords, getString(R.string.settings_coords), getString(R.string.settings_coords_sub), v -> store.setCoordinates(v));
+        swHighlight = setupToggle(R.id.toggle_highlight, getString(R.string.settings_highlight), getString(R.string.settings_highlight_sub), v -> store.setHighlight(v));
+
+        // Ngôn ngữ: đổi xong AppCompat tự tạo lại các màn đang mở
+        ChipGroup languages = findViewById(R.id.chips_language);
+        languages.check(ChessenaApp.LANG_EN.equals(ChessenaApp.language()) ? R.id.chip_lang_en : R.id.chip_lang_vi);
+        languages.setOnCheckedStateChangeListener((group, ids) -> {
+            if (ids.isEmpty()) return;
+            String tag = ids.get(0) == R.id.chip_lang_en ? ChessenaApp.LANG_EN : ChessenaApp.LANG_VI;
+            if (!tag.equals(ChessenaApp.language())) ChessenaApp.setLanguage(tag);
+        });
 
         ((TextView) findViewById(R.id.tv_api)).setText(getString(R.string.settings_api_url, BuildConfig.API_BASE_URL));
         ((TextView) findViewById(R.id.tv_socket)).setText(getString(R.string.settings_socket_url, BuildConfig.SOCKET_URL));
@@ -99,10 +110,10 @@ public class SettingsActivity extends BaseActivity {
         column.setOnClickListener(v -> store.setTheme(theme));
         column.setClickable(true);
         column.setFocusable(true);
-        column.setContentDescription(theme.label);
+        column.setContentDescription(Labels.boardTheme(this, theme));
 
         TextView label = new TextView(this);
-        label.setText(theme.label);
+        label.setText(Labels.boardTheme(this, theme));
         label.setTextSize(11);
         label.setTextColor(AppColors.TEXT_SECONDARY);
         label.setMaxLines(2);

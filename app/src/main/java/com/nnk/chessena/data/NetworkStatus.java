@@ -1,5 +1,7 @@
 package com.nnk.chessena.data;
 
+import com.nnk.chessena.R;
+import com.nnk.chessena.ChessenaApp;
 import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -7,7 +9,9 @@ import android.net.NetworkCapabilities;
 
 /** Kiểm tra máy có mạng không, để báo lỗi ngay thay vì chờ hết thời gian kết nối (~75 giây). */
 public final class NetworkStatus {
-    public static final String OFFLINE_MESSAGE = "Không có kết nối mạng. Hãy bật Wi-Fi hoặc dữ liệu di động rồi thử lại.";
+    public static String offlineMessage() {
+        return com.nnk.chessena.ChessenaApp.text(com.nnk.chessena.R.string.error_offline);
+    }
 
     private NetworkStatus() {
     }

@@ -537,18 +537,18 @@ public class ChessEngine {
         if (!hasLegalMove(turn)) {
             if (inCheck) {
                 suffix = "#";
-                gameOver = new GameOver(mover, mover == 'w' ? "Chiếu hết! Trắng thắng" : "Chiếu hết! Đen thắng");
+                gameOver = new GameOver(mover, GameOver.Reason.CHECKMATE);
             } else {
-                gameOver = GameOver.draw("Hoà do hết nước đi (pat)");
+                gameOver = GameOver.draw(GameOver.Reason.STALEMATE);
             }
         } else {
             if (inCheck) suffix = "+";
             if (insufficientMaterial()) {
-                gameOver = GameOver.draw("Hoà do không đủ quân để chiếu hết");
+                gameOver = GameOver.draw(GameOver.Reason.INSUFFICIENT_MATERIAL);
             } else if (halfmoveClock >= FIFTY_MOVE_HALFMOVES) {
-                gameOver = GameOver.draw("Hoà theo luật 50 nước");
+                gameOver = GameOver.draw(GameOver.Reason.FIFTY_MOVES);
             } else if (occurrences >= 3) {
-                gameOver = GameOver.draw("Hoà do lặp lại thế cờ 3 lần");
+                gameOver = GameOver.draw(GameOver.Reason.REPETITION);
             }
         }
 
@@ -559,8 +559,8 @@ public class ChessEngine {
     }
 
     /** Hết giờ / đầu hàng – kết thúc ván từ bên ngoài. */
-    public void endGame(char winner, String message) {
-        gameOver = new GameOver(winner, message);
+    public void endGame(char winner, GameOver.Reason reason) {
+        gameOver = new GameOver(winner, reason);
     }
 
     // ------------------------------------------------------------------

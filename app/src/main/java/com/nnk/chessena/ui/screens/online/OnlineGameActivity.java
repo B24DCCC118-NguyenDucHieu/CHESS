@@ -35,6 +35,11 @@ import java.util.Collections;
 /** Chơi trực tuyến qua Socket.IO: chờ ghép trận, chơi, hiện kết quả. */
 public class OnlineGameActivity extends BaseActivity {
 
+    /** Thời gian mỗi bên (phút) */
+    public static final String EXTRA_MINUTES = "minutes";
+    /** Tên bạn bè được thách đấu, không có = ghép ngẫu nhiên */
+    public static final String EXTRA_FRIEND = "friend";
+
     private OnlineGameViewModel vm;
     private AppSettings settings = new AppSettings();
     private OnlineUiState state;
@@ -85,6 +90,7 @@ public class OnlineGameActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_online_game);
         vm = new ViewModelProvider(this).get(OnlineGameViewModel.class);
+        vm.configure(getIntent().getIntExtra(EXTRA_MINUTES, 10), getIntent().getStringExtra(EXTRA_FRIEND));
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setNavigationOnClickListener(v -> exit());
@@ -115,16 +121,16 @@ public class OnlineGameActivity extends BaseActivity {
         btnRematch = findViewById(R.id.btn_rematch);
         btnRematch.setOnClickListener(v -> vm.offerRematch());
         actionsPlaying = findViewById(R.id.actions_playing);
-        tvDrawLabel = setupAction(R.id.action_draw, R.drawable.ic_draw, "Xin hoà", () -> {
+        tvDrawLabel = setupAction(R.id.action_draw, R.drawable.ic_draw, getString(R.string.action_offer_draw), () -> {
             if (state != null && state.status == OnlineStatus.PLAYING && !state.drawPending) {
-                GameWidgets.showConfirmDialog(this, "Xin hoà?", "Gửi lời mời hoà cho đối thủ?", "Xin hoà",
+                GameWidgets.showConfirmDialog(this, getString(R.string.online_draw_title), getString(R.string.online_draw_message), getString(R.string.action_offer_draw),
                         () -> vm.offerDraw());
             }
         });
-        setupAction(R.id.action_resign, R.drawable.ic_flag, "Đầu hàng", () -> {
+        setupAction(R.id.action_resign, R.drawable.ic_flag, getString(R.string.action_resign), () -> {
             if (state != null && state.status == OnlineStatus.PLAYING) {
-                GameWidgets.showConfirmDialog(this, "Đầu hàng?",
-                        "Bạn sẽ bị xử thua và mất Elo cho ván này.", "Đầu hàng", () -> vm.resign());
+                GameWidgets.showConfirmDialog(this, getString(R.string.resign_title),
+                        getString(R.string.online_resign_message), getString(R.string.action_resign), () -> vm.resign());
             }
         });
         findViewById(R.id.btn_cancel).setOnClickListener(v -> {
@@ -171,8 +177,8 @@ public class OnlineGameActivity extends BaseActivity {
 
     private void exit() {
         if (state != null && state.status == OnlineStatus.PLAYING) {
-            GameWidgets.showConfirmDialog(this, "Rời trận?",
-                    "Rời trận khi đang chơi sẽ bị xử thua và mất Elo.", "Rời trận", () -> {
+            GameWidgets.showConfirmDialog(this, getString(R.string.online_leave_title),
+                    getString(R.string.online_leave_message), getString(R.string.action_leave), () -> {
                         vm.leave();
                         finish();
                     });
@@ -193,10 +199,13 @@ public class OnlineGameActivity extends BaseActivity {
         panelGame.setVisibility(!waiting && !error ? View.VISIBLE : View.GONE);
 
         if (waiting) {
-            tvWaiting.setText(s.status == OnlineStatus.CONNECTING ? "Đang kết nối máy chủ..." : "Đang tìm đối thủ...");
+            if (s.status == OnlineStatus.CONNECTING) tvWaiting.setText(R.string.online_connecting);
+            else if (vm.getFriend() != null) tvWaiting.setText(getString(R.string.online_waiting_friend,
+                    vm.getFriend(), vm.getMinutes(), s.myName));
+            else tvWaiting.setText(getString(R.string.online_searching, vm.getMinutes()));
         } else if (error) {
-            String message = s.message != null ? s.message : "Có lỗi xảy ra";
-            boolean needLogin = s.message != null && s.message.contains("đăng nhập");
+            String message = s.message != null ? s.message : getString(R.string.error_generic);
+            boolean needLogin = s.needLogin;
             tvErrorMessage.setText(message);
             if (needLogin) {
                 btnErrorAction.setText(R.string.action_login);
@@ -231,10 +240,10 @@ public class OnlineGameActivity extends BaseActivity {
         Integer b = s.secondsLeft('b', now);
         shownWhite = w != null ? w : -1;
         shownBlack = b != null ? b : -1;
-        barOpponent.bind(s.opponentName, opp == 'w' ? "(Trắng)" : "(Đen)",
+        barOpponent.bind(s.opponentName, opp == 'w' ? getString(R.string.color_white_paren) : getString(R.string.color_black_paren),
                 opp == 'w' ? s.blackLost : s.whiteLost, s.secondsLeft(opp, now),
                 s.turn == opp && playing, false, opp == 'w' ? whiteAdv : -whiteAdv);
-        barMe.bind(s.myName, my == 'w' ? "(Trắng)" : "(Đen)",
+        barMe.bind(s.myName, my == 'w' ? getString(R.string.color_white_paren) : getString(R.string.color_black_paren),
                 my == 'w' ? s.blackLost : s.whiteLost, s.secondsLeft(my, now),
                 s.turn == my && playing, false, my == 'w' ? whiteAdv : -whiteAdv);
     }
@@ -259,18 +268,18 @@ public class OnlineGameActivity extends BaseActivity {
 
         String text;
         if (s.message != null) text = s.message;
-        else if (s.status == OnlineStatus.ENDED) text = "Ván đấu đã kết thúc";
-        else if (s.turn == my) text = "Đến lượt bạn";
-        else text = "Chờ đối thủ đi...";
+        else if (s.status == OnlineStatus.ENDED) text = getString(R.string.move_game_over);
+        else if (s.turn == my) text = getString(R.string.online_your_turn);
+        else text = getString(R.string.online_wait_opponent);
         tvStatus.setText(text);
         tvStatus.setTextColor(s.turn == my ? AppColors.PRIMARY : AppColors.TEXT_SECONDARY);
 
         boolean ended = s.status == OnlineStatus.ENDED;
         actionsEnded.setVisibility(ended ? View.VISIBLE : View.GONE);
         btnRematch.setEnabled(ended && !s.opponentGone && !s.rematchPending);
-        btnRematch.setText(s.opponentGone ? "Đối thủ đã rời" : s.rematchPending ? "Đã mời..." : "Đấu lại");
+        btnRematch.setText(s.opponentGone ? getString(R.string.online_opponent_left_button) : s.rematchPending ? getString(R.string.online_invited) : getString(R.string.action_rematch));
         actionsPlaying.setVisibility(playing && !s.reconnecting ? View.VISIBLE : View.GONE);
-        tvDrawLabel.setText(s.drawPending ? "Đã xin hoà" : "Xin hoà");
+        tvDrawLabel.setText(s.drawPending ? getString(R.string.online_draw_offered_label) : getString(R.string.action_offer_draw));
     }
 
     private void renderRematchOffer(OnlineUiState s) {
@@ -282,14 +291,14 @@ public class OnlineGameActivity extends BaseActivity {
                 vm.resultDismissed = true;
             }
             rematchDialog = new MaterialAlertDialogBuilder(this)
-                    .setTitle(s.opponentName + " muốn đấu lại")
-                    .setMessage("Đánh thêm một ván nữa? Hai bên sẽ đổi màu quân.")
+                    .setTitle(getString(R.string.online_rematch_title, s.opponentName))
+                    .setMessage(R.string.online_rematch_message)
                     .setCancelable(false)
-                    .setPositiveButton("Đấu lại", (d, w) -> {
+                    .setPositiveButton(R.string.action_rematch, (d, w) -> {
                         rematchDialog = null;
                         vm.respondRematch(true);
                     })
-                    .setNegativeButton("Từ chối", (d, w) -> {
+                    .setNegativeButton(R.string.action_decline, (d, w) -> {
                         rematchDialog = null;
                         vm.respondRematch(false);
                     })
@@ -303,14 +312,14 @@ public class OnlineGameActivity extends BaseActivity {
     private void renderDrawOffer(OnlineUiState s) {
         if (s.drawOffered && drawDialog == null) {
             drawDialog = new MaterialAlertDialogBuilder(this)
-                    .setTitle("Đối thủ xin hoà")
-                    .setMessage("Bạn có đồng ý hoà ván này không?")
+                    .setTitle(R.string.online_draw_offer_title)
+                    .setMessage(R.string.online_draw_offer_message)
                     .setCancelable(false)
-                    .setPositiveButton("Đồng ý", (d, w) -> {
+                    .setPositiveButton(R.string.action_accept, (d, w) -> {
                         drawDialog = null;
                         vm.respondDraw(true);
                     })
-                    .setNegativeButton("Từ chối", (d, w) -> {
+                    .setNegativeButton(R.string.action_decline, (d, w) -> {
                         drawDialog = null;
                         vm.respondDraw(false);
                     })
@@ -353,7 +362,7 @@ public class OnlineGameActivity extends BaseActivity {
         // đối thủ còn trong phòng thì mời đấu lại, không thì tìm ván mới
         boolean canRematch = !s.opponentGone;
         resultDialog = GameWidgets.showGameOverDialog(this, s.resultTitle, message,
-                canRematch ? "Đấu lại" : "Ván mới",
+                canRematch ? getString(R.string.action_rematch) : getString(R.string.action_new_game),
                 () -> {
                     resultDialog = null;
                     if (canRematch) {

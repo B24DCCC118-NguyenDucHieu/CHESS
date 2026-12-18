@@ -1,5 +1,7 @@
 package com.nnk.chessena.data.socket;
 
+import com.nnk.chessena.R;
+import com.nnk.chessena.ChessenaApp;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -53,7 +55,7 @@ public class OnlineGameClient {
         try {
             s = IO.socket(BuildConfig.SOCKET_URL, opts);
         } catch (URISyntaxException e) {
-            emit(new OnlineEvent.ConnectError("Địa chỉ server không hợp lệ"));
+            emit(new OnlineEvent.ConnectError(ChessenaApp.text(R.string.error_bad_server_url)));
             return;
         }
         socket = s;
@@ -173,6 +175,10 @@ public class OnlineGameClient {
         });
         s.on("opponent_reconnected", args -> emit(new OnlineEvent.OpponentReconnected()));
         s.on("rejoin_failed", args -> emit(new OnlineEvent.RejoinFailed()));
+        s.on("join_error", args -> {
+            JSONObject o = firstObject(args);
+            emit(new OnlineEvent.JoinError(o != null ? o.optString("message", ChessenaApp.text(R.string.error_join_failed)) : ChessenaApp.text(R.string.error_join_failed)));
+        });
         s.on("resume_game", args -> {
             JSONObject o = firstObject(args);
             if (o == null) return;
@@ -209,8 +215,15 @@ public class OnlineGameClient {
         s.connect();
     }
 
-    public void joinGame() {
-        if (socket != null) socket.emit("joinGame");
+    /** Vào trận: minutes = 3/5/10 phút mỗi bên, friend = tên người muốn thách đấu (null = ghép ngẫu nhiên) */
+    public void joinGame(int minutes, String friend) {
+        if (socket == null) return;
+        try {
+            JSONObject o = new JSONObject().put("minutes", minutes);
+            if (friend != null) o.put("friend", friend);
+            socket.emit("joinGame", o);
+        } catch (JSONException ignored) {
+        }
     }
 
     public void requestValidMoves(Square sq) {
@@ -296,17 +309,17 @@ public class OnlineGameClient {
     /** Lỗi kết nối (socket.io trả tiếng Anh) -> câu tiếng Việt dễ hiểu */
     private static String connectErrorMessage(String msg) {
         if ("Invalid token".equals(msg) || "No token".equals(msg)) {
-            return "Phiên đăng nhập không hợp lệ hoặc đã hết hạn, hãy đăng nhập lại";
+            return ChessenaApp.text(R.string.error_session_expired);
         }
-        return "Không kết nối được máy chủ chơi online. Kiểm tra mạng hoặc server (cổng 3001) rồi thử lại.";
+        return ChessenaApp.text(R.string.error_socket_unreachable);
     }
 
     /** Lý do server từ chối nước đi (server gửi tiếng Anh) -> tiếng Việt */
     private static String invalidReason(String reason) {
-        if ("Not your turn".equals(reason)) return "Chưa đến lượt bạn";
-        if ("Not your piece".equals(reason)) return "Đó không phải quân của bạn";
-        if ("Game is not in progress".equals(reason)) return "Ván đấu đã kết thúc";
-        return "Nước đi không hợp lệ";
+        if ("Not your turn".equals(reason)) return ChessenaApp.text(R.string.move_not_your_turn);
+        if ("Not your piece".equals(reason)) return ChessenaApp.text(R.string.move_not_your_piece);
+        if ("Game is not in progress".equals(reason)) return ChessenaApp.text(R.string.move_game_over);
+        return ChessenaApp.text(R.string.move_invalid);
     }
 
     private static JSONObject firstObject(Object[] args) {

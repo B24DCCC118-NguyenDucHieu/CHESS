@@ -57,6 +57,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    // Đổi ngôn ngữ ngay trong app -> gói AAB phải chứa đủ mọi ngôn ngữ
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
     buildFeatures {
         buildConfig = true
     }

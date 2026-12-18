@@ -8,7 +8,7 @@
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         style="@style/Widget.Chessena.Toolbar"
-        app:title="Cài đặt" />
+        app:title="@string/settings_title" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -46,6 +46,34 @@
             <include
                 android:id="@+id/toggle_highlight"
                 layout="@layout/item_toggle_row" />
+
+            <TextView
+                style="@style/Widget.Chessena.SectionTitle"
+                android:layout_marginTop="24dp"
+                android:text="@string/settings_language" />
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chips_language"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:chipSpacingHorizontal="8dp"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_lang_vi"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/language_vi" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_lang_en"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/language_en" />
+            </com.google.android.material.chip.ChipGroup>
 
             <TextView
                 style="@style/Widget.Chessena.SectionTitle"

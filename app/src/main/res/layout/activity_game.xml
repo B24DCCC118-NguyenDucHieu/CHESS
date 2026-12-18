@@ -104,6 +104,10 @@
             layout="@layout/item_action" />
 
         <include
+            android:id="@+id/action_draw"
+            layout="@layout/item_action" />
+
+        <include
             android:id="@+id/action_resign"
             layout="@layout/item_action" />
     </LinearLayout>

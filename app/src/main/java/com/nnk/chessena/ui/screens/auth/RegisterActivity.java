@@ -11,6 +11,7 @@ import android.widget.TextView;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.nnk.chessena.R;
+import com.nnk.chessena.ui.components.GameWidgets;
 import com.nnk.chessena.ui.navigation.BaseActivity;
 
 public class RegisterActivity extends BaseActivity {
@@ -31,6 +32,7 @@ public class RegisterActivity extends BaseActivity {
         EditText etEmail = findViewById(R.id.et_email);
         EditText etPassword = findViewById(R.id.et_password);
         EditText etConfirm = findViewById(R.id.et_confirm);
+        GameWidgets.latinKeyboard(etUsername, etEmail, etPassword, etConfirm);
         EditText etNationality = findViewById(R.id.et_nationality);
         EditText etBirthYear = findViewById(R.id.et_birth_year);
         TextView tvError = findViewById(R.id.tv_error);
@@ -73,7 +75,7 @@ public class RegisterActivity extends BaseActivity {
             if (s.success && !finished) {
                 finished = true;
                 Intent data = new Intent();
-                data.putExtra(LoginActivity.EXTRA_INFO, s.info != null ? s.info : "Đăng ký thành công");
+                data.putExtra(LoginActivity.EXTRA_INFO, s.info != null ? s.info : getString(R.string.auth_register_done));
                 setResult(RESULT_OK, data);
                 finish();
             }

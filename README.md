@@ -7,15 +7,16 @@ App cờ vua Android phong cách chess.com: chơi với máy, hai người, tr�
 | Màn hình | Chức năng |
 |---|---|
 | Trang chủ | Lối tắt chơi online / đấu máy / 2 người / câu đố / học, hiển thị Elo, thống kê, **tiếp tục ván offline đang chơi dở** |
-| Đấu với máy | 5 mức độ (độ sâu 1–5), chọn màu quân, đồng hồ, gợi ý nước, hoàn tác, lật bàn, đầu hàng, phong cấp, chiếu hết / pat / hoà; thoát app vẫn lưu ván để chơi tiếp |
-| Hai người chơi | Chơi chung một máy, có đồng hồ, hoàn tác |
-| Chơi trực tuyến | Ghép trận, hiện tên đối thủ, đồng hồ 10 phút/bên (server tính giờ), xin hoà, đầu hàng, đấu lại (đổi màu), mất mạng được vào lại ván trong 30 giây, rời trận bị xử thua, lưu kết quả + cập nhật Elo |
+| Đấu với máy | 5 mức độ (độ sâu 1–5), chọn màu quân, đồng hồ, gợi ý nước, hoàn tác, lật bàn, **xin hoà** (máy chỉ đồng ý khi thế cờ cân bằng), đầu hàng, phong cấp, chiếu hết / pat / hoà; thoát app vẫn lưu ván để chơi tiếp |
+| Hai người chơi | Chơi chung một máy, có đồng hồ, hoàn tác, thoả thuận hoà |
+| Phân tích ván | Sau ván offline (nút **Phân tích**) hoặc khi xem lại ván online: máy chấm từng nước (tốt nhất / không chính xác ?! / sai lầm ? / sai lầm nghiêm trọng ??) và gợi ý nước nên đi |
+| Chơi trực tuyến | Ghép trận ngẫu nhiên hoặc **thách đấu bạn bè theo tên** (hai người nhập tên nhau), **chọn 3 / 5 / 10 phút** (chỉ ghép người cùng thời gian), hiện tên đối thủ, server tính giờ, xin hoà, đầu hàng, đấu lại (đổi màu), mất mạng được vào lại ván trong 30 giây, rời trận bị xử thua, lưu kết quả + cập nhật Elo |
 | Đăng nhập / Đăng ký | JWT lưu bằng SharedPreferences, đăng ký xong tự đăng nhập, sai mật khẩu 5 lần bị khoá 5 phút, kiểm tra dữ liệu nhập (cả app và server), báo ngay khi mất mạng |
-| Hồ sơ | Thông tin, Elo, thắng/hoà/thua, **biểu đồ Elo theo từng ván**, lịch sử đấu, **xem lại từng nước của ván online**, đổi mật khẩu, đăng xuất |
+| Hồ sơ | Thông tin, Elo, thắng/hoà/thua, **biểu đồ Elo theo từng ván**, lịch sử đấu, **xem lại từng nước của ván online**, **sửa hồ sơ** (email, quốc tịch, năm sinh), đổi mật khẩu, đăng xuất |
 | Xếp hạng | Bảng xếp hạng Elo, làm nổi bật người dùng |
-| Câu đố | 23 câu đố chiến thuật (chiếu hết 1–2 nước, chĩa đôi, xiên, ghim...), có câu cầm Đen, đối thủ tự đáp trả, lưu câu đã giải; nước chiếu hết khác đáp án cũng được tính đúng |
+| Câu đố | **Câu đố hằng ngày + chuỗi ngày liên tiếp**, 23 câu đố chiến thuật (chiếu hết 1–2 nước, chĩa đôi, xiên, ghim...), có câu cầm Đen, đối thủ tự đáp trả, lưu câu đã giải; nước chiếu hết khác đáp án cũng được tính đúng |
 | Học cờ | Chọn quân để xem cách đi trên bàn cờ, luật chơi |
-| Cài đặt | 4 theme bàn cờ, âm thanh, toạ độ, gợi ý nước đi |
+| Cài đặt | 4 theme bàn cờ, âm thanh, toạ độ, gợi ý nước đi, **ngôn ngữ Tiếng Việt / English** (mặc định tiếng Việt) |
 
 ## Cấu trúc code
 
@@ -162,16 +163,17 @@ chessena.socketUrl=https://chessena-socket.onrender.com
 
 | Thành viên | Module app | Việc tiếp theo nên làm |
 |---|---|---|
-| A | `engine/`, `ui/screens/play/`, `ChessBoardView` | Xin hoà khi đấu máy, phân tích ván sau khi chơi |
-| B | `data/socket/`, `ui/screens/online/` | Thách đấu bạn bè theo tên, chọn thời gian ván, xem người khác đấu |
-| C | `data/remote/`, `auth/`, `profile/`, `ranking/` | Sửa hồ sơ, ảnh đại diện, quên mật khẩu qua email |
-| D | `puzzle/`, `learn/`, `settings/`, `home/` | Nạp câu đố từ server, bạn bè + thách đấu, thông báo |
+| A | `engine/`, `ui/screens/play/`, `ChessBoardView` | Mở sách khai cuộc, phân tích sâu hơn ở chế độ nền |
+| B | `data/socket/`, `ui/screens/online/` | Thông báo khi có người thách đấu, xem người khác đấu |
+| C | `data/remote/`, `auth/`, `profile/`, `ranking/` | Ảnh đại diện, quên mật khẩu qua email |
+| D | `puzzle/`, `learn/`, `settings/`, `home/` | Nạp câu đố từ server, danh sách bạn bè |
 
 ## Kiểm thử
 
 - Unit test app (`gradlew test`): luật cờ + câu đố (`engine/ChessEngineTest.java`),
-  kiểm tra form đăng ký / đổi mật khẩu (`ui/ValidationTest.java`), xem lại ván (`ui/ReplayTest.java`).
+  kiểm tra form đăng ký / đổi mật khẩu / sửa hồ sơ (`ui/ValidationTest.java`, `ui/ProfileValidationTest.java`), xem lại ván (`ui/ReplayTest.java`),
+  phân tích ván (`engine/GameAnalysisTest.java`), câu đố hằng ngày (`ui/DailyPuzzleTest.java`), xin hoà với máy (`DrawOfferTest`), thách đấu bạn bè (`FriendChallengeTest`).
 - Unit test backend (`cd server/backend && mvn test`): tính Elo + lưu lịch sử trận (`MatchServiceTest`),
-  đăng ký / đăng nhập / đổi mật khẩu (`UserServiceTest`), khoá khi sai mật khẩu nhiều lần (`LoginAttemptServiceTest`), ràng buộc form đăng ký (`RegisterRequestValidationTest`).
+  đăng ký / đăng nhập / đổi mật khẩu / sửa hồ sơ (`UserServiceTest`), khoá khi sai mật khẩu nhiều lần (`LoginAttemptServiceTest`), ràng buộc form đăng ký (`RegisterRequestValidationTest`).
   Không cần database: repository được giả lập bằng Mockito.
 - Unit test socket server (`cd server/socket && npm test`): luật cờ phía server, perft, ghi nước đi.

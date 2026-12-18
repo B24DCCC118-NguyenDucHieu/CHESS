@@ -66,6 +66,64 @@
                     android:layout_height="20dp" />
             </LinearLayout>
 
+            <!-- Chỉ hiện khi chơi trực tuyến -->
+            <LinearLayout
+                android:id="@+id/section_online"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/Widget.Chessena.SectionTitle"
+                    android:text="@string/setup_opponent" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chips_opponent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:chipSpacingHorizontal="8dp"
+                    app:chipSpacingVertical="8dp" />
+
+                <LinearLayout
+                    android:id="@+id/group_friend"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/til_friend"
+                        style="@style/Widget.Chessena.TextInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:hint="@string/hint_friend_username">
+
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/et_friend"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:imeOptions="actionDone"
+                            android:inputType="text"
+                            android:maxLength="50"
+                            android:maxLines="1" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <TextView
+                        android:id="@+id/tv_friend_help"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <Space
+                    android:layout_width="match_parent"
+                    android:layout_height="20dp" />
+            </LinearLayout>
+
             <TextView
                 style="@style/Widget.Chessena.SectionTitle"
                 android:text="@string/setup_time_control" />

@@ -27,6 +27,17 @@
             android:textAppearance="@style/TextAppearance.Chessena.Headline" />
     </LinearLayout>
 
+    <!-- Câu đố hôm nay + chuỗi ngày giải liên tiếp -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="16dp">
+
+        <include
+            android:id="@+id/card_daily"
+            layout="@layout/item_home_tile" />
+    </FrameLayout>
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_puzzles"
         android:layout_width="match_parent"

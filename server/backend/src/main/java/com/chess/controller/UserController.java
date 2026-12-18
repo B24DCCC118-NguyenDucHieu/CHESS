@@ -1,9 +1,11 @@
 package com.chess.controller;
 
 import com.chess.dto.ChangePasswordRequest;
+import com.chess.dto.UpdateProfileRequest;
+import com.chess.exception.ApiException;
+import org.springframework.http.HttpStatus;
 import com.chess.model.User;
 import com.chess.service.UserService;
-import com.chess.service.JwtService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -11,15 +13,11 @@ import org.springframework.security.core.Authentication;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/user")
 public class UserController {
-
-    @Autowired
-    private JwtService jwtService;
 
     @Autowired
     private UserService userService;
@@ -31,31 +29,19 @@ public class UserController {
         return Map.of("message", "Đã đổi mật khẩu");
     }
 
+    /** Thông tin đầy đủ của người đang đăng nhập (mật khẩu không bao giờ được gửi ra, xem User). */
     @GetMapping("/me")
-    public ResponseEntity<?> getMyInfo(@RequestHeader("Authorization") String authHeader) {
-
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            return ResponseEntity.status(401).body("Missing token");
-        }
-
-        String token = authHeader.substring(7);
-
-        // Dùng đúng hàm trong JwtService
-        String username = jwtService.getUsernameFromToken(token);
-
-        User user = userService.findByUsername(username);
-
+    public ResponseEntity<?> getMyInfo(Authentication auth) {
+        User user = userService.findByUsername(auth.getName());
         if (user == null) {
-            return ResponseEntity.badRequest().body("User not found");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập đã hết hạn");
         }
+        return ResponseEntity.ok(user);
+    }
 
-        // Không gửi password ra FE
-        user.setPassword(null);
-
-        Map<String, Object> data = new HashMap<>();
-        data.put("username", user.getUsername());
-        data.put("elo", user.getElo());
-
-        return ResponseEntity.ok(data);
+    /** Sửa email / quốc tịch / năm sinh của chính mình. */
+    @PutMapping("/me")
+    public User updateMyInfo(Authentication auth, @Valid @RequestBody UpdateProfileRequest req) {
+        return userService.updateProfile(auth.getName(), req);
     }
 }

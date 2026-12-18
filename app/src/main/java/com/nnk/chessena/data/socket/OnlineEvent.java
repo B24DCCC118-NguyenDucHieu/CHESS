@@ -203,6 +203,15 @@ public abstract class OnlineEvent {
     public static final class OpponentReconnected extends OnlineEvent {
     }
 
+    /** Server từ chối yêu cầu vào trận (vd. tự thách đấu chính mình) */
+    public static final class JoinError extends OnlineEvent {
+        public final String message;
+
+        public JoinError(String message) {
+            this.message = message;
+        }
+    }
+
     /** Không vào lại được ván cũ (ván đã kết thúc khi mình mất kết nối) */
     public static final class RejoinFailed extends OnlineEvent {
     }

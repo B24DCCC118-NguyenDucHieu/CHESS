@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.nnk.chessena.R;
+import com.nnk.chessena.ui.components.GameWidgets;
 import com.nnk.chessena.ui.navigation.BaseActivity;
 
 public class LoginActivity extends BaseActivity {
@@ -53,6 +54,7 @@ public class LoginActivity extends BaseActivity {
         btnLogin = findViewById(R.id.btn_login);
         EditText etUsername = findViewById(R.id.et_username);
         EditText etPassword = findViewById(R.id.et_password);
+        GameWidgets.latinKeyboard(etUsername, etPassword);
 
         showInfo(getIntent().getStringExtra(EXTRA_INFO));
 
