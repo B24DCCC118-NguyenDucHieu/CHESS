@@ -26,6 +26,10 @@ import com.nnk.chessena.ui.theme.AppColors;
 public class ProfileFragment extends Fragment {
 
     private final MatchAdapter adapter = new MatchAdapter();
+    private static final int HISTORY_PAGE = 10;
+    /** Số ván đang hiện trong lịch sử; bấm "Xem thêm" để tăng */
+    private int historyLimit = HISTORY_PAGE;
+    private TextView btnMoreHistory;
 
     public ProfileFragment() {
         super(R.layout.fragment_profile);
@@ -71,6 +75,12 @@ public class ProfileFragment extends Fragment {
         RecyclerView rv = view.findViewById(R.id.rv_history);
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
         rv.setAdapter(adapter);
+        btnMoreHistory = view.findViewById(R.id.btn_more_history);
+        btnMoreHistory.setOnClickListener(v -> {
+            historyLimit += HISTORY_PAGE * 2;
+            ProfileUiState current = vm.getState().getValue();
+            if (current != null) renderHistory(current);
+        });
 
         View panelLoggedOut = view.findViewById(R.id.panel_logged_out);
         View panelLoggedIn = view.findViewById(R.id.panel_logged_in);
@@ -109,11 +119,19 @@ public class ProfileFragment extends Fragment {
             tvError.setVisibility(s.error != null ? View.VISIBLE : View.GONE);
             tvError.setText(s.error);
             tvEmpty.setVisibility(!s.loading && s.history.isEmpty() && s.error == null ? View.VISIBLE : View.GONE);
-            adapter.submit(s.history, s.username);
+            renderHistory(s);
             java.util.List<Double> elo = ProfileViewModel.eloSeries(s.history, s.username);
             sectionChart.setVisibility(elo.size() >= 2 ? View.VISIBLE : View.GONE);
             eloChart.setPoints(elo);
         });
+    }
+
+    /** Chỉ đưa [historyLimit] ván gần nhất vào danh sách (nằm trong ScrollView nên không tái sử dụng dòng). */
+    private void renderHistory(ProfileUiState s) {
+        int total = s.history.size();
+        adapter.submit(total > historyLimit ? s.history.subList(0, historyLimit) : s.history, s.username);
+        btnMoreHistory.setVisibility(total > historyLimit ? View.VISIBLE : View.GONE);
+        btnMoreHistory.setText(getString(R.string.profile_more_history, total - historyLimit));
     }
 
     private static void bindOptional(TextView tv, String text) {

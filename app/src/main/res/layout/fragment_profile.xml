@@ -236,6 +236,15 @@
                 android:layout_height="wrap_content"
                 android:nestedScrollingEnabled="false" />
 
+            <!-- Lịch sử dài thì chỉ hiện vài ván gần nhất, bấm để xem thêm -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_more_history"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/primary"
+                android:visibility="gone" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_change_password"
                 style="@style/Widget.Chessena.SecondaryButton"

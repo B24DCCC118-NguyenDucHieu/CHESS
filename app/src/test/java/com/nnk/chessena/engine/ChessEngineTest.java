@@ -295,6 +295,23 @@ public class ChessEngineTest {
         }
     }
 
+    @Test
+    public void aiOutOfTimeFallsBackToShallowerSearch() {
+        // giới hạn 0 ms: lượt tìm ở độ sâu đầy đủ bị dừng ngay, phải dùng kết quả độ sâu thấp hơn
+        ChessEngine e = new ChessEngine();
+        play(e, "e2e4", "e7e5", "g1f3", "b8c6");
+        long start = System.currentTimeMillis();
+        Move mv = ChessAI.findBestMove(e, Difficulty.MASTER, new java.util.Random(1), 0);
+        assertNotNull(mv);
+        assertTrue(e.legalMovesFrom(mv.from.r, mv.from.c).contains(mv.to));
+        assertTrue("không được chờ lượt tìm sâu chạy xong", System.currentTimeMillis() - start < 3000);
+
+        ChessEngine mate = new ChessEngine();
+        mate.loadPosition(emptyRows("a8", "bk", "c7", "wk", "h1", "wq"), 'w');
+        Move m = ChessAI.findBestMove(mate, Difficulty.MASTER, new java.util.Random(1), 0);
+        assertNotNull("hết giờ vẫn phải thấy chiếu hết 1 nước", mate.movePiece(m.from.r, m.from.c, m.to.r, m.to.c).gameOver);
+    }
+
     // ------------------------------------------------------------------
     //  Perft: đếm số nước đi hợp lệ theo độ sâu, so với số liệu chuẩn
     //  (https://www.chessprogramming.org/Perft_Results)

@@ -16,6 +16,18 @@ public final class ChessAI {
     private static final int MATE_SCORE = 100_000;
     /** Nhiễu ngẫu nhiên cộng vào điểm ở gốc (±4) để AI không đi lặp lại y hệt */
     private static final int NOISE_RANGE = 8;
+    /**
+     * Thời gian suy nghĩ tối đa cho lượt tìm ở độ sâu đầy đủ (mức Chuyên gia / Kiện tướng).
+     * Máy yếu không kịp thì dùng kết quả của độ sâu thấp hơn một bậc đã tìm xong trước đó.
+     */
+    public static final long DEFAULT_TIME_LIMIT_MS = 3000;
+
+    /** Ném ra khi hết giờ để thoát nhanh khỏi đệ quy */
+    private static final class TimeUp extends RuntimeException {
+        TimeUp() {
+            super(null, null, false, false); // không cần stack trace
+        }
+    }
 
     private static int pieceValue(char piece) {
         switch (piece) {
@@ -149,8 +161,12 @@ public final class ChessAI {
         return engine.isKingUnderAttack(engine.getTurn()) ? -(MATE_SCORE + depth) : 0;
     }
 
-    /** Port negamax(): trả về điểm theo góc nhìn bên đang tới lượt. */
-    private static int negamax(ChessEngine engine, int depth, int alphaIn, int beta) {
+    /**
+     * Port negamax(): trả về điểm theo góc nhìn bên đang tới lượt.
+     * @param deadline mốc System.nanoTime() phải dừng, 0 = không giới hạn
+     */
+    private static int negamax(ChessEngine engine, int depth, int alphaIn, int beta, long deadline) {
+        if (deadline != 0 && System.nanoTime() > deadline) throw new TimeUp();
         int sign = engine.getTurn() == 'w' ? 1 : -1;
         if (depth == 0) {
             // ở lá vẫn nhận ra chiếu hết / pat để AI mức thấp cũng không bỏ lỡ chiếu hết 1 nước
@@ -166,7 +182,7 @@ public final class ChessAI {
         for (Candidate mv : moves) {
             engine.pushSnapshot();
             engine.applyMoveSilent(mv.from.r, mv.from.c, mv.to.r, mv.to.c);
-            int score = -negamax(engine, depth - 1, -beta, -alpha);
+            int score = -negamax(engine, depth - 1, -beta, -alpha, deadline);
             engine.popSnapshot();
             if (score > value) value = score;
             if (score > alpha) alpha = score;
@@ -179,16 +195,42 @@ public final class ChessAI {
         return findBestMove(source, difficulty, new Random());
     }
 
+    public static Move findBestMove(ChessEngine source, Difficulty difficulty, Random random) {
+        return findBestMove(source, difficulty, random, DEFAULT_TIME_LIMIT_MS);
+    }
+
     /**
      * Port makeAIMove(): thử mọi nước hợp lệ của bên đang tới lượt, chọn nước có điểm cao nhất
      * (cộng thêm nhiễu ngẫu nhiên ±4 để AI không đi lặp lại).
+     * Mức sâu (≥ 4): tìm trước ở độ sâu thấp hơn một bậc, rồi tìm ở độ sâu đầy đủ trong
+     * [timeLimitMs]; hết giờ thì dùng kết quả bậc thấp hơn. Nước tốt nhất của bậc trước được
+     * thử đầu tiên nên alpha-beta cắt tỉa nhiều hơn, bù lại phần tìm thêm.
      * Chạy trên bản sao của engine nên an toàn khi gọi từ luồng nền.
      */
-    public static Move findBestMove(ChessEngine source, Difficulty difficulty, Random random) {
+    public static Move findBestMove(ChessEngine source, Difficulty difficulty, Random random, long timeLimitMs) {
         ChessEngine engine = source.copyForSearch();
         List<Candidate> all = generate(engine);
         if (all.isEmpty()) return null;
+        if (difficulty.depth < 4) return searchRoot(engine, all, difficulty.depth, random, 0);
 
+        Move shallow = searchRoot(engine, all, difficulty.depth - 1, random, 0);
+        // đưa nước tốt nhất vừa tìm được lên đầu danh sách
+        for (int i = 0; i < all.size(); i++) {
+            Candidate c = all.get(i);
+            if (c.from.equals(shallow.from) && c.to.equals(shallow.to)) {
+                all.add(0, all.remove(i));
+                break;
+            }
+        }
+        long deadline = System.nanoTime() + timeLimitMs * 1_000_000L;
+        try {
+            return searchRoot(engine, all, difficulty.depth, random, deadline);
+        } catch (TimeUp e) {
+            return shallow; // engine là bản sao nên bỏ luôn, không cần dọn trạng thái dở dang
+        }
+    }
+
+    private static Move searchRoot(ChessEngine engine, List<Candidate> all, int depth, Random random, long deadline) {
         double bestScore = Double.NEGATIVE_INFINITY;
         int bestRaw = -INF; // điểm thật cao nhất đã thấy (chưa cộng nhiễu)
         Candidate best = all.get(random.nextInt(all.size()));
@@ -198,7 +240,7 @@ public final class ChessAI {
             // Nhiễu tối đa ±4 nên nước kém nước tốt nhất hơn 8 điểm không thể được chọn:
             // chỉ cần biết "nó tệ hơn ngưỡng" chứ không cần điểm chính xác → cắt tỉa ngay ở gốc.
             int alpha = bestRaw == -INF ? -INF : bestRaw - NOISE_RANGE;
-            int score = -negamax(engine, difficulty.depth - 1, -INF, -alpha);
+            int score = -negamax(engine, depth - 1, -INF, -alpha, deadline);
             engine.popSnapshot();
             if (score <= alpha) continue;
             bestRaw = Math.max(bestRaw, score);

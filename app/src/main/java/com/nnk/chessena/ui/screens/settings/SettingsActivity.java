@@ -90,10 +90,16 @@ public class SettingsActivity extends BaseActivity {
                 grid.addView(square, glp);
             }
         }
-        grid.setOnClickListener(v -> store.setTheme(theme));
         grid.setTag(theme);
         themePreviews.add(grid);
-        column.addView(grid);
+        // WRAP_CONTENT: nếu không lưới bị kéo giãn hết cột và viền chọn bị lệch
+        column.addView(grid, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // bấm vào ô màu hay vào tên đều chọn được
+        column.setOnClickListener(v -> store.setTheme(theme));
+        column.setClickable(true);
+        column.setFocusable(true);
+        column.setContentDescription(theme.label);
 
         TextView label = new TextView(this);
         label.setText(theme.label);
