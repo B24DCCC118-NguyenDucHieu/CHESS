@@ -67,6 +67,9 @@ const sameName = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const opposite = (color) => (color === 'w' ? 'b' : 'w');
 const userOf = (room, color) => room.players.find(p => p.color === color)?.user;
 
+/** Toạ độ ô cờ hợp lệ về kiểu dữ liệu: { r: số nguyên, c: số nguyên } (chưa kiểm tra nằm trong bàn cờ) */
+const isCoord = (v) => v != null && typeof v === 'object' && Number.isInteger(v.r) && Number.isInteger(v.c);
+
 /**
  * Đọc lựa chọn khi vào trận: { minutes: 3|5|10, friend: "tên" }.
  * Thiếu / sai thì dùng mặc định (TIME_CONTROL_MS, ghép ngẫu nhiên).
@@ -394,7 +397,9 @@ io.on('connection', (socket) => {
     else socket.emit('rejoin_failed');
   });
 
-  socket.on('get_valid_moves', ({ r, c }) => {
+  socket.on('get_valid_moves', (data) => {
+    if (!isCoord(data)) return; // dữ liệu thiếu / sai kiểu: bỏ qua, không làm sập server
+    const { r, c } = data;
     const room = myRoom();
     if (!room || room.status !== 'playing') return;
     if (!isSquare({ r, c })) return;
@@ -404,7 +409,11 @@ io.on('connection', (socket) => {
     socket.emit('valid_moves', { moves });
   });
 
-  socket.on('req_move', ({ from, to }) => {
+  socket.on('req_move', (data) => {
+    if (!data || !isCoord(data.from) || !isCoord(data.to)) {
+      return socket.emit('invalidMove', { reason: 'Invalid payload' });
+    }
+    const { from, to } = data;
     const roomId = socket.data.roomId;
     const color = socket.data.color;
     const room = rooms[roomId];
@@ -450,7 +459,9 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('promote', ({ piece, pos }) => {
+  socket.on('promote', (data) => {
+    if (!data || typeof data.piece !== 'string') return socket.emit('error', { message: 'Promotion failed' });
+    const { piece } = data;
     const roomId = socket.data.roomId;
     const room = rooms[roomId];
     if (!room) return socket.emit('error', { message: 'Not in room' });
