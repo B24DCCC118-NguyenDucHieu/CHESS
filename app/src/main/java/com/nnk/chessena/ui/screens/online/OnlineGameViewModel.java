@@ -191,6 +191,7 @@ public class OnlineGameViewModel extends AndroidViewModel {
             s.board = ev.board;
             s.turn = ev.turn;
             s.promotion = null;
+            setClock(s, ev.clock); // server tính giờ chọn quân cho người phong cấp
             trackMoved(s.board);
         } else if (e instanceof OnlineEvent.InvalidMove) {
             if (beforeOptimistic != null) {

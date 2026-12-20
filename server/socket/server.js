@@ -87,11 +87,23 @@ function newRoom(id, timeControl = TIME_CONTROL_MS, invite = null) {
   };
 }
 
+/**
+ * Bên đang bị tính giờ. Tốt vừa tới hàng cuối thì engine đã đổi lượt, nhưng người phong cấp vẫn phải
+ * chịu giờ cho tới khi chọn quân xong (nếu không có thể để yên cho đối thủ hết giờ).
+ */
+function clockColor(room) {
+  return room.engine.pendingPromotion ? room.engine.promotionColor : room.engine.getTurn();
+}
+
+/** Ô cờ client gửi lên có hợp lệ không (client có thể gửi dữ liệu tuỳ ý) */
+const isSquare = (sq) => !!sq && Number.isInteger(sq.r) && Number.isInteger(sq.c)
+  && sq.r >= 0 && sq.r < 8 && sq.c >= 0 && sq.c < 8;
+
 /** Thời gian còn lại của 2 bên tính đến thời điểm hiện tại */
 function remainingClock(room) {
   const clock = { ...room.clock };
   if (room.status === 'playing' && room.turnStartedAt) {
-    const turn = room.engine.getTurn();
+    const turn = clockColor(room);
     clock[turn] = Math.max(0, clock[turn] - (Date.now() - room.turnStartedAt));
   }
   return clock;
@@ -101,7 +113,7 @@ function remainingClock(room) {
 function scheduleTimeout(room) {
   clearTimeout(room.timer);
   if (room.status !== 'playing') return;
-  const turn = room.engine.getTurn();
+  const turn = clockColor(room);
   room.timer = setTimeout(() => endGame(room, opposite(turn), 'timeout'), remainingClock(room)[turn]);
 }
 
@@ -318,6 +330,12 @@ function resume(socket, room) {
 io.on('connection', (socket) => {
   console.log('Connected', socket.id, socket.data.user);
 
+  // Dữ liệu kèm event luôn là object: gói tin rỗng / sai kiểu không được làm sập server
+  socket.use((packet, next) => {
+    if (packet[1] === null || typeof packet[1] !== 'object') packet[1] = {};
+    next();
+  });
+
   function findWaitingRoom(timeControl, friend) {
     const me = socket.data.user;
     return Object.values(rooms).find(r => {
@@ -379,7 +397,7 @@ io.on('connection', (socket) => {
   socket.on('get_valid_moves', ({ r, c }) => {
     const room = myRoom();
     if (!room || room.status !== 'playing') return;
-    if (!room.engine.inBounds(r, c)) return;
+    if (!isSquare({ r, c })) return;
     const piece = room.engine.board[r][c];
     if (!piece || piece === "__") return;
     const moves = room.engine.getMoves(piece, r, c).map(([r, c]) => ({ r, c }));
@@ -393,7 +411,7 @@ io.on('connection', (socket) => {
     if (!room) return socket.emit('error', { message: 'Not in room' });
     if (room.status !== 'playing') return socket.emit('invalidMove', { reason: 'Game is not in progress' });
     if (room.engine.getTurn() !== color) return socket.emit('invalidMove', { reason: 'Not your turn' });
-    if (!from || !room.engine.inBounds(from.r, from.c)) return socket.emit('invalidMove', { from, to });
+    if (!isSquare(from) || !isSquare(to)) return socket.emit('invalidMove', { from, to });
     if (room.engine.board[from.r][from.c][0] !== color) return socket.emit('invalidMove', { reason: 'Not your piece' });
 
     // hết giờ nhưng timer chưa kịp chạy
@@ -445,13 +463,19 @@ io.on('connection', (socket) => {
     const ok = room.engine.promote(piece);
     if (!ok) return socket.emit('error', { message: 'Promotion failed' });
 
+    // trừ thời gian chọn quân của người phong cấp, từ giờ mới tính giờ cho đối thủ
+    const color = socket.data.color;
+    room.clock[color] = Math.max(0, room.clock[color] - (Date.now() - room.turnStartedAt));
+    room.turnStartedAt = Date.now();
+
     io.to(roomId).emit('promotion_done', {
-      pos: promoPos, piece, board: room.engine.getBoard(), turn: room.engine.getTurn()
+      pos: promoPos, piece, board: room.engine.getBoard(), turn: room.engine.getTurn(), clock: room.clock
     });
 
     // phong cấp xong mới biết có chiếu hết / pat / hoà hay không
     const over = room.engine.gameOver;
     if (over) endGame(room, over.winner === 'White' ? 'w' : over.winner === 'Black' ? 'b' : null, over.reason);
+    else scheduleTimeout(room);
   });
 
   // Đầu hàng

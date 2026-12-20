@@ -289,10 +289,14 @@ public class GameViewModel extends ViewModel {
         GameUiState s = current();
         if (s.gameOver != null || s.aiThinking || !isHumanTurn()) return;
         final ChessEngine snapshot = engine.copyForSearch();
+        final int plies = played.size();
+        final long game = gameId;
         executor.execute(() -> {
             Move best = ChessAI.findBestMove(snapshot, Difficulty.HARD);
             handler.post(() -> {
                 if (cleared || best == null) return;
+                // người chơi đã đi / hoàn tác / mở ván mới trong lúc máy tính: gợi ý cũ không còn đúng
+                if (played.size() != plies || gameId != game || engine.getGameOver() != null) return;
                 publish(best.from, Collections.singletonList(best.to), s.lastMove, null);
             });
         });

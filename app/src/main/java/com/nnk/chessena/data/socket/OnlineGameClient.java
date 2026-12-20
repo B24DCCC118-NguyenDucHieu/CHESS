@@ -135,7 +135,8 @@ public class OnlineGameClient {
             JSONObject o = firstObject(args);
             if (o == null) return;
             try {
-                emit(new OnlineEvent.PromotionDone(toBoard(o.getJSONArray("board")), turnOf(o)));
+                emit(new OnlineEvent.PromotionDone(toBoard(o.getJSONArray("board")), turnOf(o),
+                        toClock(o.optJSONObject("clock"))));
             } catch (JSONException ignored) {
             }
         });

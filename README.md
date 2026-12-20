@@ -153,7 +153,7 @@ chessena.socketUrl=https://chessena-socket.onrender.com
   - Event: `resign`, `offer_draw` → `draw_offered`, `respond_draw` → `draw_declined`,
     `offer_rematch` → `rematch_offered`, `respond_rematch` → `rematch_declined` / `rematch_unavailable`,
     `rejoin_game` → `resume_game` / `rejoin_failed`, `opponent_disconnected`, `opponent_reconnected`.
-  - `game_over` / `match_result` có `reason`: `king` | `resign` | `timeout` | `abandon` | `draw`.
+  - `game_over` / `match_result` có `reason`: `checkmate` | `resign` | `timeout` | `abandon` | `draw` (thoả thuận) | `stalemate` | `insufficient` | `fifty` | `repetition`.
   - Chủ động rời trận hoặc hết giờ thì bị xử thua ngay. Mất mạng giữa ván thì server giữ chỗ 30 giây:
     app tự kết nối lại và vào lại ván (cả khi app bị tắt rồi mở lại), quá hạn mới bị xử thua.
   - Chặn đi quân của đối thủ, không ghép người mới vào phòng đã kết thúc.

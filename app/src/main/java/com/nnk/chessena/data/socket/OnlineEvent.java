@@ -118,10 +118,12 @@ public abstract class OnlineEvent {
     public static final class PromotionDone extends OnlineEvent {
         public final String[][] board;
         public final char turn;
+        public final Clock clock;
 
-        public PromotionDone(String[][] board, char turn) {
+        public PromotionDone(String[][] board, char turn, Clock clock) {
             this.board = board;
             this.turn = turn;
+            this.clock = clock;
         }
     }
 
