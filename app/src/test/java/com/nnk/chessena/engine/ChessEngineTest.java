@@ -391,4 +391,102 @@ public class ChessEngineTest {
         assertEquals(1486, perft(e, 2));
         assertEquals(62379, perft(e, 3));
     }
+
+    // ------------------------------------------------------------------
+    //  Bộ sinh nước nhanh + make/unmake của AI phải khớp hoàn toàn với engine chuẩn
+    // ------------------------------------------------------------------
+
+    /** Chuỗi mô tả toàn bộ trạng thái cần khôi phục sau unmakeMove(). */
+    private static String stateKey(ChessEngine e) {
+        StringBuilder sb = new StringBuilder();
+        for (String[] row : e.getBoard()) for (String p : row) sb.append(p).append(',');
+        MovedFlags m = e.getMoved();
+        sb.append(e.getTurn()).append(m.wk).append(m.bk).append(m.wr1).append(m.wr2).append(m.br1).append(m.br2);
+        sb.append(e.getEnPassantTarget());
+        return sb.toString();
+    }
+
+    private static int pseudoMovesSize(ChessEngine e, String piece, int r, int c) throws Exception {
+        java.lang.reflect.Method m = ChessEngine.class.getDeclaredMethod("pseudoMoves", String.class, int.class, int.class);
+        m.setAccessible(true);
+        return ((List<?>) m.invoke(e, piece, r, c)).size();
+    }
+
+    /** Duyệt cây như perft nhưng bằng genLegal + makeMove/unmakeMove, so từng nút với allMovesFor. */
+    private static long fastPerft(ChessEngine e, int depth) throws Exception {
+        java.util.Set<Integer> expected = new java.util.HashSet<>();
+        for (Move m : e.allMovesFor(e.getTurn())) {
+            expected.add((m.from.r << 9) | (m.from.c << 6) | (m.to.r << 3) | m.to.c);
+        }
+        int[] buf = new int[256];
+        int n = e.genLegal(buf, false);
+        java.util.Set<Integer> actual = new java.util.HashSet<>();
+        for (int i = 0; i < n; i++) actual.add(buf[i]);
+        assertEquals("genLegal khác allMovesFor", expected, actual);
+        assertEquals("trùng nước trong genLegal", expected.size(), n);
+        assertEquals("hasLegalMoveFast sai", n > 0, e.hasLegalMoveFast());
+        assertEquals("hasLegalMoveFast khác hasLegalMove", e.hasLegalMove(e.getTurn()), e.hasLegalMoveFast());
+
+        for (int r = 0; r < 8; r++) {
+            for (int c = 0; c < 8; c++) {
+                String p = e.getBoard()[r][c];
+                if (!p.equals(ChessEngine.EMPTY)) {
+                    assertEquals("pseudoMobility sai tại " + r + "," + c, pseudoMovesSize(e, p, r, c), e.pseudoMobility(p, r, c));
+                }
+            }
+        }
+        if (depth == 0) return 1;
+
+        long nodes = 0;
+        int[] moves = java.util.Arrays.copyOf(buf, n);
+        for (int code : moves) {
+            String before = stateKey(e);
+            e.makeMove(code >> 9, (code >> 6) & 7, (code >> 3) & 7, code & 7);
+            nodes += fastPerft(e, depth - 1);
+            e.unmakeMove();
+            assertEquals("unmakeMove không khôi phục đúng trạng thái", before, stateKey(e));
+        }
+        return nodes;
+    }
+
+    private static final MovedFlags ALL_MOVED = new MovedFlags(true, true, true, true, true, true);
+
+    @Test
+    public void fastGeneratorMatchesEngineOnStartAndKiwipete() throws Exception {
+        assertEquals(8902, fastPerft(new ChessEngine(), 3));
+        MovedFlags none = new MovedFlags();
+        ChessEngine k = fromFen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R", 'w', none);
+        assertEquals(97862, fastPerft(k, 3)); // độ sâu 3 chưa có nước phong cấp nên khớp số chuẩn
+    }
+
+    @Test
+    public void fastGeneratorMatchesEngineOnEnPassantAndPins() throws Exception {
+        ChessEngine e = fromFen("8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8", 'w', ALL_MOVED);
+        assertEquals(2812, fastPerft(e, 3));
+    }
+
+    @Test
+    public void fastGeneratorMatchesEngineOnPromotionsAndCastling() throws Exception {
+        MovedFlags f = new MovedFlags(true, false, true, true, false, false);
+        ChessEngine e = fromFen("r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1", 'w', f);
+        fastPerft(e, 3); // so sánh tập nước ở từng nút và khả năng hoàn tác (đếm nút khác perft chuẩn vì chỉ phong Hậu)
+        MovedFlags p5 = new MovedFlags(false, true, false, false, true, true);
+        fastPerft(fromFen("rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R", 'w', p5), 3);
+    }
+
+    @Test
+    public void fastGeneratorMatchesEngineOnRandomGames() throws Exception {
+        java.util.Random rnd = new java.util.Random(7);
+        for (int game = 0; game < 25; game++) {
+            ChessEngine e = new ChessEngine();
+            for (int ply = 0; ply < 120 && e.getGameOver() == null; ply++) {
+                fastPerft(e, 1);
+                List<Move> moves = e.allMovesFor(e.getTurn());
+                if (moves.isEmpty()) break;
+                Move m = moves.get(rnd.nextInt(moves.size()));
+                e.movePiece(m.from.r, m.from.c, m.to.r, m.to.c);
+                if (e.getPendingPromotion() != null) e.promote('q');
+            }
+        }
+    }
 }
