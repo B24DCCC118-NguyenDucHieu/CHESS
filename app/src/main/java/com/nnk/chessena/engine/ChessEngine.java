@@ -136,11 +136,13 @@ public class ChessEngine {
     }
 
     private boolean isEmptySquare(int r, int c) {
-        return inBounds(r, c) && board[r][c].equals(EMPTY);
+        return inBounds(r, c) && board[r][c].charAt(0) == '_';
     }
 
     private boolean isEnemy(int r, int c, char color) {
-        return inBounds(r, c) && !board[r][c].equals(EMPTY) && board[r][c].charAt(0) != color;
+        if (!inBounds(r, c)) return false;
+        char owner = board[r][c].charAt(0);
+        return owner != '_' && owner != color;
     }
 
     private boolean isPiece(int r, int c, char color, char type) {
@@ -289,7 +291,64 @@ public class ChessEngine {
 
     /** Số nước giả hợp lệ của một quân – nhanh hơn getMoves, dùng cho đánh giá "độ cơ động" của AI. */
     int pseudoMobility(String piece, int r, int c) {
-        return pseudoMoves(piece, r, c).size();
+        if (piece == null || piece.length() < 2 || piece.equals(EMPTY) || !inBounds(r, c)) return 0;
+        char color = piece.charAt(0);
+        switch (piece.charAt(1)) {
+            case 'p': {
+                int dir = color == 'w' ? -1 : 1;
+                int one = r + dir;
+                int n = 0;
+                if (isEmptySquare(one, c)) {
+                    n++;
+                    int startRow = color == 'w' ? 6 : 1;
+                    if (r == startRow && isEmptySquare(r + 2 * dir, c)) n++;
+                }
+                for (int dc = -1; dc <= 1; dc += 2) {
+                    int nc = c + dc;
+                    if (!inBounds(one, nc)) continue;
+                    if (isEnemy(one, nc, color)) n++;
+                    else if (enPassant != null && color == turn && enPassant.r == one && enPassant.c == nc) n++;
+                }
+                return n;
+            }
+            case 'r': return countRays(r, c, ROOK_DIRS, true, color);
+            case 'b': return countRays(r, c, BISHOP_DIRS, true, color);
+            case 'q': return countRays(r, c, QUEEN_DIRS, true, color);
+            case 'k': return countRays(r, c, QUEEN_DIRS, false, color);
+            case 'n': {
+                int n = 0;
+                for (int[] j : KNIGHT_JUMPS) {
+                    int nr = r + j[0];
+                    int nc = c + j[1];
+                    if (inBounds(nr, nc) && (isEmptySquare(nr, nc) || isEnemy(nr, nc, color))) n++;
+                }
+                return n;
+            }
+            default:
+                return 0;
+        }
+    }
+
+    /** Đếm số ô quân trượt đi được theo các hướng [dirs] mà không tạo danh sách (giống addRay). */
+    private int countRays(int r, int c, int[][] dirs, boolean repeat, char color) {
+        int n = 0;
+        for (int[] d : dirs) {
+            int row = r + d[0];
+            int col = c + d[1];
+            while (inBounds(row, col)) {
+                String p = board[row][col];
+                if (p.equals(EMPTY)) {
+                    n++;
+                } else {
+                    if (p.charAt(0) != color) n++;
+                    break;
+                }
+                if (!repeat) break;
+                row += d[0];
+                col += d[1];
+            }
+        }
+        return n;
     }
 
     /**
@@ -297,17 +356,21 @@ public class ChessEngine {
      * [kingSq] là ô Vua hiện tại (null nếu không có Vua); nếu chính Vua đi thì dùng ô đến.
      */
     private boolean leavesKingInCheck(int fr, int fc, int tr, int tc, char color, Square kingSq) {
+        return leavesKingInCheckAt(fr, fc, tr, tc, color, kingSq == null ? -1 : kingSq.r, kingSq == null ? -1 : kingSq.c);
+    }
+
+    /** Như trên nhưng ô Vua truyền bằng số (kr < 0 = không có Vua) – không tạo đối tượng. */
+    private boolean leavesKingInCheckAt(int fr, int fc, int tr, int tc, char color, int kingRow, int kingCol) {
         String piece = board[fr][fc];
         String target = board[tr][tc];
-        boolean movingKing = piece.charAt(1) == 'k';
         int kr;
         int kc;
-        if (movingKing) {
+        if (piece.charAt(1) == 'k') {
             kr = tr;
             kc = tc;
-        } else if (kingSq != null) {
-            kr = kingSq.r;
-            kc = kingSq.c;
+        } else if (kingRow >= 0) {
+            kr = kingRow;
+            kc = kingCol;
         } else {
             return false; // không có Vua (thế cờ minh hoạ) -> không thể bị chiếu
         }
@@ -678,6 +741,225 @@ public class ChessEngine {
         applyMoveCore(fromRow, fromCol, toRow, toCol);
         if (isPromotionMove(piece, toRow)) board[toRow][toCol] = "" + piece.charAt(0) + promoteTo;
         turn = opposite(turn);
+    }
+
+    // ------------------------------------------------------------------
+    //  Sinh nước hợp lệ không tạo đối tượng (dùng cho AI)
+    // ------------------------------------------------------------------
+    private final int[] oneMove = new int[256]; // đủ chỗ cho mọi nước của một quân
+    private int[][] moveBuffers = new int[8][];
+
+    /** Hai nước "killer" cho mỗi tầng: nước yên lặng vừa gây cắt tỉa beta, được thử sớm ở nhánh anh em. */
+    private int[] killers = new int[16];
+
+    int killer(int ply, int slot) {
+        int i = ply * 2 + slot;
+        return i < killers.length ? killers[i] : -1;
+    }
+
+    void storeKiller(int ply, int code) {
+        int need = ply * 2 + 2;
+        if (need > killers.length) killers = java.util.Arrays.copyOf(killers, need + 8);
+        if (killers[ply * 2] == code) return;
+        killers[ply * 2 + 1] = killers[ply * 2];
+        killers[ply * 2] = code;
+    }
+
+    /** Bộ đệm nước đi riêng cho mỗi tầng tìm kiếm [ply] (tránh cấp phát mới ở mỗi nút). */
+    int[] moveBuffer(int ply) {
+        if (ply >= moveBuffers.length) moveBuffers = java.util.Arrays.copyOf(moveBuffers, ply + 4);
+        int[] b = moveBuffers[ply];
+        if (b == null) {
+            b = new int[256];
+            moveBuffers[ply] = b;
+        }
+        return b;
+    }
+
+    /** Bên đang tới lượt còn nước đi hợp lệ nào không (không cấp phát). */
+    boolean hasLegalMoveFast() {
+        return genLegal(oneMove, true) > 0;
+    }
+
+    private int emitLegal(int[] buf, int n, int fr, int fc, int tr, int tc, char color, int kr, int kc) {
+        if (board[tr][tc].charAt(1) == 'k') return n; // Vua không bao giờ bị ăn
+        if (leavesKingInCheckAt(fr, fc, tr, tc, color, kr, kc)) return n;
+        buf[n] = (fr << 9) | (fc << 6) | (tr << 3) | tc;
+        return n + 1;
+    }
+
+    private int emitRays(int[] buf, int n, int r, int c, int[][] dirs, boolean repeat, char color, int kr, int kc) {
+        for (int[] d : dirs) {
+            int row = r + d[0];
+            int col = c + d[1];
+            while (inBounds(row, col)) {
+                String t = board[row][col];
+                if (t.charAt(0) == '_') {
+                    n = emitLegal(buf, n, r, c, row, col, color, kr, kc);
+                } else {
+                    if (t.charAt(0) != color) n = emitLegal(buf, n, r, c, row, col, color, kr, kc);
+                    break;
+                }
+                if (!repeat) break;
+                row += d[0];
+                col += d[1];
+            }
+        }
+        return n;
+    }
+
+    /**
+     * Ghi mọi nước hợp lệ của bên đang tới lượt vào [buf], mỗi nước một số nguyên
+     * (fr&lt;&lt;9 | fc&lt;&lt;6 | tr&lt;&lt;3 | tc); trả về số nước. Cùng tập nước với allMovesFor(turn)
+     * (phong cấp chỉ có một nước tới ô đó). [firstOnly] = dừng ngay khi có nước đầu tiên.
+     */
+    int genLegal(int[] buf, boolean firstOnly) {
+        final char color = turn;
+        int kr = -1;
+        int kc = -1;
+        search:
+        for (int r = 0; r < 8; r++) {
+            for (int c = 0; c < 8; c++) {
+                String p = board[r][c];
+                if (p.charAt(0) == color && p.charAt(1) == 'k') {
+                    kr = r;
+                    kc = c;
+                    break search;
+                }
+            }
+        }
+        int n = 0;
+        for (int r = 0; r < 8; r++) {
+            for (int c = 0; c < 8; c++) {
+                String p = board[r][c];
+                if (p.charAt(0) != color) continue;
+                switch (p.charAt(1)) {
+                    case 'p': {
+                        int dir = color == 'w' ? -1 : 1;
+                        int one = r + dir;
+                        if (inBounds(one, c) && board[one][c].charAt(0) == '_') {
+                            n = emitLegal(buf, n, r, c, one, c, color, kr, kc);
+                            int two = r + 2 * dir;
+                            if (r == (color == 'w' ? 6 : 1) && inBounds(two, c) && board[two][c].charAt(0) == '_') {
+                                n = emitLegal(buf, n, r, c, two, c, color, kr, kc);
+                            }
+                        }
+                        for (int dc = -1; dc <= 1; dc += 2) {
+                            int nc = c + dc;
+                            if (!inBounds(one, nc)) continue;
+                            char tc0 = board[one][nc].charAt(0);
+                            if (tc0 != '_' && tc0 != color) {
+                                n = emitLegal(buf, n, r, c, one, nc, color, kr, kc);
+                            } else if (enPassant != null && enPassant.r == one && enPassant.c == nc) {
+                                n = emitLegal(buf, n, r, c, one, nc, color, kr, kc);
+                            }
+                        }
+                        break;
+                    }
+                    case 'n':
+                        for (int[] j : KNIGHT_JUMPS) {
+                            int nr = r + j[0];
+                            int nc = c + j[1];
+                            if (inBounds(nr, nc) && board[nr][nc].charAt(0) != color) {
+                                n = emitLegal(buf, n, r, c, nr, nc, color, kr, kc);
+                            }
+                        }
+                        break;
+                    case 'b':
+                        n = emitRays(buf, n, r, c, BISHOP_DIRS, true, color, kr, kc);
+                        break;
+                    case 'r':
+                        n = emitRays(buf, n, r, c, ROOK_DIRS, true, color, kr, kc);
+                        break;
+                    case 'q':
+                        n = emitRays(buf, n, r, c, QUEEN_DIRS, true, color, kr, kc);
+                        break;
+                    case 'k':
+                        n = emitRays(buf, n, r, c, QUEEN_DIRS, false, color, kr, kc);
+                        if (c == 4 && !firstOnly) {
+                            if (canCastle(r, CastleSide.KINGSIDE)) buf[n++] = (r << 9) | (4 << 6) | (r << 3) | 6;
+                            if (canCastle(r, CastleSide.QUEENSIDE)) buf[n++] = (r << 9) | (4 << 6) | (r << 3) | 2;
+                        }
+                        break;
+                    default:
+                        break;
+                }
+                if (firstOnly && n > 0) return n;
+            }
+        }
+        return n;
+    }
+
+    // ------------------------------------------------------------------
+    //  Đi / hoàn tác nước đi tại chỗ (make/unmake) – không sao chép bàn cờ, dùng cho AI
+    // ------------------------------------------------------------------
+    private String[] undoPiece = new String[64];
+    private String[] undoTarget = new String[64];
+    private String[] undoEpPawn = new String[64];
+    private Square[] undoEnPassant = new Square[64];
+    private int[] undoInfo = new int[64];
+    private int undoTop = 0;
+
+    private static int packFlags(MovedFlags m) {
+        return (m.wk ? 1 : 0) | (m.bk ? 2 : 0) | (m.wr1 ? 4 : 0) | (m.wr2 ? 8 : 0) | (m.br1 ? 16 : 0) | (m.br2 ? 32 : 0);
+    }
+
+    private void unpackFlags(int f) {
+        moved.wk = (f & 1) != 0;
+        moved.bk = (f & 2) != 0;
+        moved.wr1 = (f & 4) != 0;
+        moved.wr2 = (f & 8) != 0;
+        moved.br1 = (f & 16) != 0;
+        moved.br2 = (f & 32) != 0;
+    }
+
+    /** Đi nước (fr,fc)->(tr,tc) (tự phong Hậu) và đổi lượt; hoàn tác bằng unmakeMove(). */
+    void makeMove(int fr, int fc, int tr, int tc) {
+        if (undoTop == undoPiece.length) {
+            int n = undoTop * 2;
+            undoPiece = java.util.Arrays.copyOf(undoPiece, n);
+            undoTarget = java.util.Arrays.copyOf(undoTarget, n);
+            undoEpPawn = java.util.Arrays.copyOf(undoEpPawn, n);
+            undoEnPassant = java.util.Arrays.copyOf(undoEnPassant, n);
+            undoInfo = java.util.Arrays.copyOf(undoInfo, n);
+        }
+        String piece = board[fr][fc];
+        int i = undoTop++;
+        undoPiece[i] = piece;
+        undoTarget[i] = board[tr][tc];
+        undoEpPawn[i] = (piece.charAt(1) == 'p' && fc != tc && board[tr][tc].equals(EMPTY)) ? board[fr][tc] : null;
+        undoEnPassant[i] = enPassant;
+        undoInfo[i] = packFlags(moved) | (fr << 6) | (fc << 9) | (tr << 12) | (tc << 15);
+        applyMoveCore(fr, fc, tr, tc);
+        if (isPromotionMove(piece, tr)) board[tr][tc] = piece.charAt(0) + "q";
+        turn = opposite(turn);
+    }
+
+    /** Hoàn tác nước đi gần nhất của makeMove(). */
+    void unmakeMove() {
+        int i = --undoTop;
+        int info = undoInfo[i];
+        int fr = (info >> 6) & 7;
+        int fc = (info >> 9) & 7;
+        int tr = (info >> 12) & 7;
+        int tc = (info >> 15) & 7;
+        String piece = undoPiece[i];
+        if (piece.charAt(1) == 'k' && Math.abs(tc - fc) == 2) { // trả Xe về chỗ cũ khi hoàn tác nhập thành
+            if (tc == 6) {
+                board[tr][7] = board[tr][5];
+                board[tr][5] = EMPTY;
+            } else {
+                board[tr][0] = board[tr][3];
+                board[tr][3] = EMPTY;
+            }
+        }
+        board[fr][fc] = piece;
+        board[tr][tc] = undoTarget[i];
+        if (undoEpPawn[i] != null) board[fr][tc] = undoEpPawn[i];
+        enPassant = undoEnPassant[i];
+        unpackFlags(info);
+        turn = opposite(turn);
+        undoEpPawn[i] = null;
     }
 
     /** Bản sao độc lập để AI tính toán trên luồng nền mà không đụng vào ván đang hiển thị. */
