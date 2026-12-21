@@ -106,8 +106,8 @@ public final class ChessAI {
         for (int r = 0; r < 8; r++) {
             for (int c = 0; c < 8; c++) {
                 String p = board[r][c];
-                if (p.equals(ChessEngine.EMPTY)) continue;
                 char color = p.charAt(0);
+                if (color == '_') continue; // ô trống
                 char piece = p.charAt(1);
                 int v = pieceValue(piece) + pstValue(piece, r, c, color);
                 if (color == 'w') score += v; else score -= v;
@@ -170,25 +170,66 @@ public final class ChessAI {
         int sign = engine.getTurn() == 'w' ? 1 : -1;
         if (depth == 0) {
             // ở lá vẫn nhận ra chiếu hết / pat để AI mức thấp cũng không bỏ lỡ chiếu hết 1 nước
-            if (!engine.hasLegalMove(engine.getTurn())) return noMovesScore(engine, 0);
+            if (!engine.hasLegalMoveFast()) return noMovesScore(engine, 0);
             return evaluateBoard(engine) * sign;
         }
 
-        List<Candidate> moves = generate(engine);
-        if (moves.isEmpty()) return noMovesScore(engine, depth);
+        int[] moves = engine.moveBuffer(depth);
+        int n = engine.genLegal(moves, false);
+        if (n == 0) return noMovesScore(engine, depth);
+        String[][] board = engine.getBoard();
+        scoreMoves(board, moves, n, engine.killer(depth, 0), engine.killer(depth, 1));
 
         int alpha = alphaIn;
         int value = Integer.MIN_VALUE + 1;
-        for (Candidate mv : moves) {
-            engine.pushSnapshot();
-            engine.applyMoveSilent(mv.from.r, mv.from.c, mv.to.r, mv.to.c);
+        for (int i = 0; i < n; i++) {
+            // chọn nước có điểm sắp xếp cao nhất trong phần còn lại (nếu cắt tỉa sớm thì khỏi phải sắp xếp hết)
+            int bi = i;
+            for (int j = i + 1; j < n; j++) if (moves[j] > moves[bi]) bi = j;
+            int packed = moves[bi];
+            moves[bi] = moves[i];
+            int code = packed & 0xFFF;
+            engine.makeMove(code >> 9, (code >> 6) & 7, (code >> 3) & 7, code & 7);
             int score = -negamax(engine, depth - 1, -beta, -alpha, deadline);
-            engine.popSnapshot();
+            engine.unmakeMove();
             if (score > value) value = score;
             if (score > alpha) alpha = score;
-            if (alpha >= beta) break;
+            if (alpha >= beta) {
+                if (board[code >> 3 & 7][code & 7].equals(ChessEngine.EMPTY) && !isEnPassant(board, code)) {
+                    engine.storeKiller(depth, code); // nước yên lặng gây cắt tỉa: thử sớm ở các nhánh anh em
+                }
+                break;
+            }
         }
         return value;
+    }
+
+    /** Nước [code] (đọc trên bàn cờ trước khi đi) có phải bắt Tốt qua đường không. */
+    private static boolean isEnPassant(String[][] board, int code) {
+        return board[code >> 9][(code >> 6) & 7].charAt(1) == 'p' && ((code >> 6) & 7) != (code & 7);
+    }
+
+    /** Gắn điểm sắp xếp (MVV-LVA, phong cấp) vào các bit cao của mỗi nước: số lớn hơn = thử trước. */
+    private static void scoreMoves(String[][] board, int[] moves, int n, int killer0, int killer1) {
+        for (int i = 0; i < n; i++) {
+            int code = moves[i];
+            int fr = code >> 9;
+            int fc = (code >> 6) & 7;
+            int tr = (code >> 3) & 7;
+            int tc = code & 7;
+            char mover = board[fr][fc].charAt(1);
+            String target = board[tr][tc];
+            int order = 0;
+            if (!target.equals(ChessEngine.EMPTY)) {
+                order = 10 * pieceValue(target.charAt(1)) - pieceValue(mover) + 100_000;
+            } else if (mover == 'p' && fc != tc) {
+                order = 10 * pieceValue('p') - pieceValue('p') + 100_000; // bắt Tốt qua đường
+            }
+            if (mover == 'p' && (tr == 0 || tr == 7)) order += 9 * pieceValue('q'); // phong cấp
+            if (order == 0 && (code == killer0 || code == killer1)) order = 90_000; // killer: sau nước ăn quân
+            if (order < 0) order = 0; // phòng số âm khi Vua ăn quân
+            moves[i] = (order << 12) | code;
+        }
     }
 
     public static Move findBestMove(ChessEngine source, Difficulty difficulty) {
