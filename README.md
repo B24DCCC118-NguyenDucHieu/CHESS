@@ -24,7 +24,7 @@ App cờ vua Android phong cách chess.com: chơi với máy, hai người, tr�
 app/src/main/java/com/nnk/chessena/
 ├── engine/              ← LOGIC CỜ
 │   ├── ChessEngine.java getMoves (nước hợp lệ), isSquareAttacked, canCastle, movePiece, promote, luật hoà
-│   ├── ChessAI.java     evaluateBoard (giá trị quân + PST + độ cơ động), negamax alpha-beta
+│   ├── ChessAI.java     evaluateBoard (giá trị quân + PST + độ cơ động), negamax alpha-beta (make/unmake, killer moves)
 │   └── Square, Move, MoveResult, GameOver, Difficulty...
 ├── data/
 │   ├── remote/          Retrofit: ApiService (Spring Boot :8080), DTO
@@ -159,7 +159,86 @@ chessena.socketUrl=https://chessena-socket.onrender.com
   - Chặn đi quân của đối thủ, không ghép người mới vào phòng đã kết thúc.
 - AI chạy trên luồng nền (`ExecutorService`) với bản sao engine để không làm đứng giao diện.
 
-## Gợi ý chia module (nhóm 4 người)
+## Phần của A + D: engine, AI, màn chơi, câu đố, học cờ, cài đặt, trang chủ
+
+Toàn bộ phần này chạy **offline trên máy**, không cần server. Chế độ online (module B, C) dùng lại luật cờ của phần này
+thông qua bản port `server/socket/ChessEngine.js`.
+
+| Thành phần | File chính | Làm gì |
+|---|---|---|
+| Engine luật cờ | `engine/ChessEngine.java` | Nước đi hợp lệ, chiếu / chiếu hết / pat, nhập thành, bắt Tốt qua đường, phong cấp, các luật hoà, ký hiệu nước đi |
+| AI | `engine/ChessAI.java`, `Difficulty.java` | Negamax + alpha-beta, 5 mức (độ sâu 1–5) |
+| Phân tích ván | `engine/GameAnalysis.java` | Chấm từng nước đã đi so với nước tốt nhất |
+| Màn chơi | `ui/screens/play/` | Chọn chế độ, đồng hồ, hoàn tác, gợi ý, xin hoà, lưu ván dở |
+| Bàn cờ | `ui/components/ChessBoardView.java` | View tự vẽ bằng Canvas, nhận chạm, tô nước đi hợp lệ |
+| Câu đố | `ui/screens/puzzle/` | 23 câu đố chiến thuật + câu đố hằng ngày |
+| Học cờ | `ui/screens/learn/` | Cách đi từng quân và luật chơi |
+| Cài đặt, Trang chủ | `ui/screens/settings/`, `home/` | Theme, âm thanh, ngôn ngữ; lối tắt, Elo, tiếp tục ván dở |
+
+### Engine: luật cờ vua chuẩn (FIDE)
+
+- Nước đi hợp lệ = nước giả hợp lệ (`pseudoMoves`) rồi loại nước để Vua mình bị chiếu (`leavesKingInCheck`):
+  quân bị ghim không đi được, Vua không bước vào ô bị tấn công. Vua không bao giờ bị ăn.
+- `isSquareAttacked` quét từ ô cần kiểm tra ra các hướng (Tốt, Mã, Vua, đường thẳng, đường chéo), không sinh nước đi.
+- Nhập thành: Vua và Xe chưa đi, đường trống, Vua không bị chiếu và không đi qua / vào ô bị tấn công.
+- Bắt Tốt qua đường, phong cấp (chọn Hậu / Xe / Tượng / Mã; ván tạm dừng chờ chọn rồi mới xét chiếu hết).
+- Kết thúc ván: chiếu hết (`#`), pat, thiếu quân không thể chiếu hết, luật 50 nước (100 nửa nước), lặp lại thế cờ 3 lần
+  (khoá thế cờ gồm bàn cờ, lượt đi, quyền nhập thành, ô bắt qua đường).
+- Ký hiệu nước đi có phân biệt (`Nbd7`), chiếu `+`, chiếu hết `#`, phong cấp `a8=Q`, nhập thành `O-O` / `O-O-O`.
+
+**Cách kiểm chứng:** perft (đếm số nước hợp lệ theo độ sâu) khớp số liệu chuẩn trên 5 thế cờ khó:
+khai cuộc (độ sâu 4: 197.281), Kiwipete (độ sâu 3: 97.862), thế cờ có bắt Tốt qua đường và quân bị ghim (độ sâu 4: 43.238),
+thế cờ phong cấp + nhập thành (độ sâu 3: 9.467) và thế cờ số 5 (độ sâu 3: 62.379).
+Server online dùng cùng bộ perft nên hai bên luôn khớp luật.
+
+### AI
+
+- **Tìm kiếm:** negamax + cắt tỉa alpha-beta. Điểm theo góc nhìn bên đang tới lượt; chiếu hết có điểm rất cao
+  (càng sớm càng tốt), pat có điểm 0, nên mức Dễ vẫn không bỏ lỡ nước chiếu hết trong 1 nước.
+- **Đánh giá:** giá trị quân + bảng vị trí quân (PST) + 5 × (độ cơ động Trắng − độ cơ động Đen).
+- **Độ khó:** Dễ (1), Trung bình (2), Khó (3), Chuyên gia (4), Kiện tướng (5) nửa nước.
+- **Chọn nước ở gốc:** cộng nhiễu ngẫu nhiên ±4 để máy không đi lặp lại y hệt. Nước kém hơn nước tốt nhất quá 8 điểm
+  không thể thắng nhiễu nên bị cắt ngay ở gốc. Điểm chiếu hết không bị cộng nhiễu để luôn chọn nước chiếu hết nhanh nhất.
+- **Giới hạn thời gian:** từ độ sâu 4 trở lên, máy tìm trước ở độ sâu thấp hơn một bậc, rồi tìm ở độ sâu đầy đủ trong tối đa
+  3 giây. Hết giờ thì dùng kết quả của bậc thấp hơn, nên điện thoại yếu vẫn không bị treo.
+- **AI chạy trên luồng nền** (`ExecutorService`) với bản sao engine (`copyForSearch`), giao diện không bị đứng.
+
+**Tối ưu tốc độ** (kết quả đo trên JVM máy tính, độ sâu 5: nhanh hơn khoảng 1,8 lần, nước chọn không đổi):
+
+| Kỹ thuật | Tác dụng |
+|---|---|
+| `makeMove` / `unmakeMove` tại chỗ | Không còn sao chép cả bàn cờ ở mỗi nút; chỉ ghi lại phần thay đổi (quân đi, quân bị ăn, bắt qua đường, cờ nhập thành đóng gói 6 bit) rồi khôi phục |
+| `genLegal` sinh nước bằng số nguyên | Mỗi nước là một `int` (`fr<<9 \| fc<<6 \| tr<<3 \| tc`) ghi vào bộ đệm dùng lại theo từng tầng, không tạo `Move` / `Square` / `List` |
+| `hasLegalMoveFast`, `pseudoMobility` | Ở nút lá chỉ cần biết còn nước đi không và đếm độ cơ động, không cấp phát bộ nhớ |
+| Sắp xếp nước: MVV-LVA + killer moves | Nước ăn quân giá trị cao bằng quân rẻ được thử trước, rồi tới nước yên lặng từng gây cắt tỉa ở nhánh anh em; alpha-beta cắt sớm hơn |
+| Chọn nước kiểu lười | Mỗi lần chỉ lấy nước có điểm cao nhất còn lại, nếu cắt tỉa sớm thì không phải sắp xếp cả danh sách |
+
+Thứ tự nước chỉ ảnh hưởng tốc độ, không ảnh hưởng điểm tìm ra, nên điểm số và nước chọn giống hệt bản chưa tối ưu
+(đã so điểm trên 66 thế cờ và 792 quyết định với cùng seed ngẫu nhiên).
+
+### Màn chơi và bàn cờ
+
+- `PlaySetupActivity` chọn chế độ (đấu máy / hai người), mức độ, màu quân, thời gian; `GameConfig` giữ cấu hình ván.
+- `GameViewModel` giữ trạng thái ván (`GameUiState` qua LiveData): chạm chọn quân / đi quân, đồng hồ (dừng khi ván kết thúc),
+  hoàn tác, gợi ý nước, xin hoà (máy chỉ đồng ý khi thế cờ cân bằng), đầu hàng, phong cấp; **lưu ván đang chơi dở**
+  (`SavedGameStore`) để thoát app rồi vào lại vẫn chơi tiếp.
+- `ChessBoardView` là custom View vẽ bàn cờ, quân, nước đi hợp lệ, nước vừa đi và ô bị chiếu bằng Canvas; theme màu lấy từ `BoardColors`.
+
+### Câu đố, học cờ, cài đặt, trang chủ
+
+- **Câu đố:** 23 câu chiến thuật (chiếu hết 1–2 nước, chĩa đôi, xiên, ghim...), có câu cầm Đen, đối thủ tự đáp trả,
+  lưu câu đã giải. Câu kết thúc bằng chiếu hết thì **mọi nước chiếu hết đều được tính đúng**, không chỉ đáp án mẫu.
+  Câu đố hằng ngày chọn theo ngày và tính chuỗi ngày liên tiếp.
+- **Học cờ:** chọn quân để xem cách đi trên bàn cờ, kèm phần luật chơi (chiếu hết, pat, hoà cờ).
+- **Cài đặt:** 4 theme bàn cờ, âm thanh, hiện toạ độ, gợi ý nước đi, ngôn ngữ Tiếng Việt / English.
+- **Trang chủ:** lối tắt tới các chế độ, Elo và thống kê, nút tiếp tục ván offline đang chơi dở.
+
+### Hạn chế đã biết và hướng phát triển
+
+- AI chưa có sách khai cuộc và chưa có kiến thức riêng về tàn cuộc nên có thể đi vòng khi đang thắng.
+- Có thể thêm bảng băm vị trí (transposition table) để tìm sâu hơn trong cùng thời gian.
+
+## Chia module
 
 | Thành viên | Module app | Việc tiếp theo nên làm |
 |---|---|---|
@@ -170,7 +249,7 @@ chessena.socketUrl=https://chessena-socket.onrender.com
 
 ## Kiểm thử
 
-- Unit test app (`gradlew test`): luật cờ + câu đố (`engine/ChessEngineTest.java`),
+- Unit test app (`gradlew test`): luật cờ, perft, bộ sinh nước nhanh của AI + câu đố (`engine/ChessEngineTest.java`),
   kiểm tra form đăng ký / đổi mật khẩu / sửa hồ sơ (`ui/ValidationTest.java`, `ui/ProfileValidationTest.java`), xem lại ván (`ui/ReplayTest.java`),
   phân tích ván (`engine/GameAnalysisTest.java`), câu đố hằng ngày (`ui/DailyPuzzleTest.java`), xin hoà với máy (`DrawOfferTest`), thách đấu bạn bè (`FriendChallengeTest`).
 - Unit test backend (`cd server/backend && mvn test`): tính Elo + lưu lịch sử trận (`MatchServiceTest`),
